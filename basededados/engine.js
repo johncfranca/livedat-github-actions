@@ -1049,7 +1049,10 @@
       const strongestPlayerAtk = playerMonsters.reduce(
         (max, unit) => Math.max(max, getCardAtk(unit.card)), 0
       );
-      const picked = monsterPool.reduce((best, card) => {
+      const availableChoices = [...monsterPool]
+        .sort(() => Math.random() - 0.5)
+        .slice(0, Math.min(5, monsterPool.length));
+      const picked = availableChoices.reduce((best, card) => {
         if (!best) return card;
         const score = getCardAtk(card) * 1.15 + getCardDef(card) * 0.35;
         const bestScore = getCardAtk(best) * 1.15 + getCardDef(best) * 0.35;
