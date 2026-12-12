@@ -1126,6 +1126,11 @@
       "../../basededados/cartamestre.json",
       "./basededados/cartamestre.json"
     ];
+    const EFFECTS_CANDIDATES = [
+      "../basededados/effects.json",
+      "../../basededados/effects.json",
+      "./basededados/effects.json"
+    ];
     const IMG_DIRS = [
       "../imagens/cartas",
       "../../imagens/cartas",
@@ -1188,6 +1193,7 @@
       popupTimer: null,
       loadedDbPath: null,
       allCards: [],
+      cardEffects: {},
       byIdMap: new Map(),
       fusionLookup: new Map(),
       turnCounter: 1,
@@ -2418,7 +2424,9 @@
         el.cimGsRow.style.display = "none";
       }
 
+      const customCardEffect = ui.cardEffects[String(id)] || null;
       el.cimDesc.textContent = String(
+        customCardEffect?.descriptionOverride ||
         n.DescriptionPt || n.Descricao || n.Description || n.description || "Sem descrição disponível."
       ).replace(/\r\n/g, "\n").trim();
 
@@ -3154,6 +3162,19 @@
     mobileDuelLayout.addEventListener("change", syncDuelistProfilesLayout);
 
     async function bootDb() {
+      for (const path of EFFECTS_CANDIDATES) {
+        try {
+          const effectsResponse = await fetch(path, { cache: "no-store" });
+          if (!effectsResponse.ok) continue;
+          const effectsJson = await effectsResponse.json();
+          if (effectsJson && typeof effectsJson === "object" && !Array.isArray(effectsJson)) {
+            ui.cardEffects = effectsJson;
+            engine.setCardEffects?.(effectsJson);
+            break;
+          }
+        } catch {}
+      }
+
       applyProfiles();
       applyDeck([], false);
       ui.displayedPlayerLp = state.playerLp;
