@@ -321,7 +321,10 @@
     "effects": [
       {
         "trigger": "on_equip",
-        "action": "harpie_copies"
+        "action": "harpie_copies",
+        "condition": {
+          "anyMonster": true
+        }
       }
     ]
   },
@@ -504,7 +507,7 @@
         "def": 500,
         "condition": {
           "monsterIds": [
-            672
+            366
           ]
         }
       }
@@ -545,7 +548,10 @@
     "effects": [
       {
         "trigger": "on_equip",
-        "action": "change_to_machine"
+        "action": "change_to_machine",
+        "condition": {
+          "anyMonster": true
+        }
       }
     ]
   },
