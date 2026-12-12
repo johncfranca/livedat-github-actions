@@ -1000,8 +1000,7 @@
 
     if (defender.position === "ATK") {
       if (atkVal > defAtk) {
-        const baseDamage = atkVal - defAtk;
-        const dmg = baseDamage * getAttackDamageMultiplier(attacker.card);
+        const dmg = atkVal - defAtk;
         destroyCardAt(targetZone);
         applyLpChange("enemy", -dmg);
         setEvent("battle-win", `${attacker.card.Name} (${atkVal}) destruiu ${defender.card.Name} (${defAtk})! -${dmg} LP.`);
@@ -1017,7 +1016,7 @@
       }
     } else {
       if (atkVal > defDef) {
-        const piercingDamage = (atkVal - defDef) * getAttackDamageMultiplier(attacker.card);
+        const piercingDamage = (atkVal - defDef) * (hasCardEffect(attacker.card, "piercing_double_damage") ? 2 : 1);
         destroyCardAt(targetZone);
         if (hasCardEffect(attacker.card, "piercing_double_damage")) {
           applyLpChange("enemy", -piercingDamage);
@@ -1042,68 +1041,97 @@
     const notes = [];
     const freeEnemyZone = ENEMY_MON_ZONES.find((z) => !state.field[z]);
     const monsterPool = (state.cards.length ? state.cards : FALLBACK_CARDS).filter(
-      (c) => getCardKind(c) === "MONSTER"
+      (card) => getCardKind(card) === "MONSTER"
     );
 
     if (freeEnemyZone && monsterPool.length) {
-      const picked = monsterPool[Math.floor(Math.random() * monsterPool.length)];
-      state.field[freeEnemyZone] = {
-        card: picked,
-        position: "ATK",
-        faceDown: false,
-        attackedThisTurn: false,
-        summonedTurn: enemyTurnNumber
-      };
-      if (state.enemyDeck > 0) state.enemyDeck -= 1;
-      notes.push(`${profiles.opponent.name} invocou ${picked.Name} em ATK`);
+      const playerMonsters = getPlayerMonsters().map((zone) => state.field[zone]);
+      const strongestPlayerAtk = playerMonsters.reduce(
+        (max, unit) => Math.max(max, getCardAtk(unit.card)), 0
+      );
+      const picked = monsterPool.reduce((best, card) => {
+        if (!best) return card;
+        const score = getCardAtk(card) * 1.15 + getCardDef(card) * 0.35;
+        const bestScore = getCardAtk(best) * 1.15 + getCardDef(best) * 0.35;
+        return score > bestScore ? card : best;
+      }, null);
+
+      if (picked) {
+        const shouldDefend = playerMonsters.length > 0 &&
+          getCardAtk(picked) < strongestPlayerAtk &&
+          getCardDef(picked) >= getCardAtk(picked);
+        state.field[freeEnemyZone] = {
+          card: picked,
+          position: shouldDefend ? "DEF" : "ATK",
+          faceDown: false,
+          attackedThisTurn: false,
+          summonedTurn: enemyTurnNumber
+        };
+        if (state.enemyDeck > 0) state.enemyDeck -= 1;
+        notes.push(`${profiles.opponent.name} invocou ${picked.Name} em ${shouldDefend ? "DEF" : "ATK"}`);
+      }
     }
 
     if (enemyTurnNumber > 1) {
       for (const eZone of getEnemyMonsters()) {
         if (state.duelEnded) break;
         const eUnit = state.field[eZone];
-        if (!eUnit || eUnit.position !== "ATK") continue;
+        if (!eUnit || eUnit.position !== "ATK" || eUnit.attackedThisTurn) continue;
 
         const atkVal = getCardAtk(eUnit.card);
-        const playerMons = getPlayerMonsters();
-
-        if (!playerMons.length) {
+        const playerZones = getPlayerMonsters();
+        if (!playerZones.length) {
+          eUnit.attackedThisTurn = true;
           applyLpChange("player", -atkVal);
-          notes.push(`${eUnit.card.Name} atacou direto (-${atkVal} LP)`);
-        } else {
-          const pZone = playerMons[0];
+          notes.push(`${eUnit.card.Name} atacou diretamente (-${atkVal} LP)`);
+          checkVictory();
+          continue;
+        }
+
+        let bestTarget = null;
+        let bestScore = -Infinity;
+        for (const pZone of playerZones) {
           const pUnit = state.field[pZone];
-          pUnit.faceDown = false;
+          if (!pUnit) continue;
           const pAtk = getCardAtk(pUnit.card);
           const pDef = getCardDef(pUnit.card);
+          let score = -Infinity;
 
           if (pUnit.position === "ATK") {
-            if (atkVal > pAtk) {
-              const dmg = atkVal - pAtk;
-              destroyCardAt(pZone);
-              applyLpChange("player", -dmg);
-              notes.push(`${eUnit.card.Name} destruiu ${pUnit.card.Name} (-${dmg} LP)`);
-            } else if (atkVal < pAtk) {
-              const dmg = pAtk - atkVal;
-              destroyCardAt(eZone);
-              applyLpChange("enemy", -dmg);
-              notes.push(`${eUnit.card.Name} perdeu para ${pUnit.card.Name} (-${dmg} LP inimigo)`);
-            } else {
-              destroyCardAt(eZone);
-              destroyCardAt(pZone);
-              notes.push(`${eUnit.card.Name} e ${pUnit.card.Name} empataram`);
-            }
-          } else {
-            if (atkVal > pDef) {
-              destroyCardAt(pZone);
-              notes.push(`${eUnit.card.Name} destruiu ${pUnit.card.Name} em DEF`);
-            } else if (atkVal < pDef) {
-              const recoil = pDef - atkVal;
-              applyLpChange("enemy", -recoil);
-              notes.push(`${pUnit.card.Name} bloqueou ${eUnit.card.Name} (-${recoil} LP inimigo)`);
-            }
+            if (atkVal > pAtk) score = 1000 + (atkVal - pAtk);
+          } else if (atkVal > pDef) {
+            score = 800 + (atkVal - pDef);
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestTarget = pZone;
           }
         }
+
+        if (bestTarget && bestScore > 0) {
+          const target = state.field[bestTarget];
+          const targetName = target.card.Name;
+          const targetPosition = target.position;
+          const targetValue = targetPosition === "ATK" ? getCardAtk(target.card) : getCardDef(target.card);
+          eUnit.attackedThisTurn = true;
+          target.faceDown = false;
+
+          if (targetPosition === "ATK") {
+            const damage = atkVal - targetValue;
+            destroyCardAt(bestTarget);
+            applyLpChange("player", -damage);
+            notes.push(`${eUnit.card.Name} destruiu ${targetName} e causou ${damage} de dano`);
+          } else {
+            destroyCardAt(bestTarget);
+            notes.push(`${eUnit.card.Name} rompeu a defesa de ${targetName}`);
+          }
+        } else {
+          eUnit.position = "DEF";
+          eUnit.faceDown = false;
+          notes.push(`${eUnit.card.Name} mudou para DEF para evitar uma troca desfavorável`);
+        }
+
         if (checkVictory()) break;
       }
     }
