@@ -2178,7 +2178,7 @@
 
         const rawFeedback = state.animFeedback || {};
         const feedback = rawFeedback.seq !== feedbackSeqBefore ? rawFeedback : {};
-        const stagedGyCards = ["field-fusion", "field-replace", "equip-fail"].includes(feedback.kind) &&
+        const stagedGyCards = ["field-fusion", "field-replace", "equip-success", "equip-fail"].includes(feedback.kind) &&
           Array.isArray(state.playerGy)
           ? state.playerGy.splice(playerGyBefore)
           : [];
@@ -2196,7 +2196,10 @@
         renderAll();
         let animationTask;
         if (feedback.kind === "equip-success") {
-          animationTask = () => animarEquipamentoFm(feedback.equipCard, feedback.monsterCard, feedback.targetZone);
+          animationTask = async () => {
+            try { await animarEquipamentoFm(feedback.equipCard, feedback.monsterCard, feedback.targetZone); }
+            finally { commitStagedGy(); }
+          };
         } else if (feedback.kind === "equip-fail") {
           animationTask = async () => {
             try { await animarDescarteFm(feedback.equipCard || cardBeforePlacement); }
