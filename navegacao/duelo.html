@@ -2171,12 +2171,21 @@
         const isEquipPlacement = cardKind === "EQUIP";
         const sourcePoint = getHandCardCenter(handIdx);
         const feedbackSeqBefore = state.animFeedback?.seq;
+        const playerGyBefore = Array.isArray(state.playerGy) ? state.playerGy.length : 0;
         const effectiveMode = mode ?? state.pendingPlacement?.mode ?? (isEquipPlacement ? "EQUIP" : null);
         const ok = effectiveMode ? origPlace(handIdx, zone, effectiveMode) : origPlace(handIdx, zone);
         if (!ok) return false;
 
         const rawFeedback = state.animFeedback || {};
         const feedback = rawFeedback.seq !== feedbackSeqBefore ? rawFeedback : {};
+        const stagedGyCards = ["field-fusion", "field-replace", "equip-fail"].includes(feedback.kind) &&
+          Array.isArray(state.playerGy)
+          ? state.playerGy.splice(playerGyBefore)
+          : [];
+        const commitStagedGy = () => {
+          stagedGyCards.forEach((card) => pushCardToPlayerGy(card));
+          if (stagedGyCards.length) renderAll();
+        };
         const shouldAnimate = isEquipPlacement || feedback.kind === "field-fusion" ||
           feedback.kind === "field-replace" ||
           ["MONSTER", "MAGIC", "TRAP", "RITUAL"].includes(cardKind);
@@ -2189,19 +2198,32 @@
         if (feedback.kind === "equip-success") {
           animationTask = () => animarEquipamentoFm(feedback.equipCard, feedback.monsterCard, feedback.targetZone);
         } else if (feedback.kind === "equip-fail") {
-          animationTask = () => animarDescarteFm(feedback.equipCard || cardBeforePlacement);
+          animationTask = async () => {
+            try { await animarDescarteFm(feedback.equipCard || cardBeforePlacement); }
+            finally { commitStagedGy(); }
+          };
         } else if (feedback.kind === "field-fusion") {
           const target = getCenter(getSlotByZone(zone)) || { x: innerWidth * .5, y: innerHeight * .45 };
-          animationTask = () => animarFusaoFm([normalizeCard(feedback.existingCard), normalizeCard(feedback.newCard)],
-            normalizeCard(feedback.resultCard), zone, [target, sourcePoint]);
+          animationTask = async () => {
+            try {
+              await animarFusaoFm([normalizeCard(feedback.existingCard), normalizeCard(feedback.newCard)],
+                normalizeCard(feedback.resultCard), zone, [target, sourcePoint]);
+            } finally {
+              commitStagedGy();
+            }
+          };
         } else if (feedback.kind === "field-replace") {
           animationTask = async () => {
             const target = getCenter(getSlotByZone(zone)) || sourcePoint;
-            await animarDescarteFm(feedback.discardedCard, target);
+            try { await animarDescarteFm(feedback.discardedCard, target); }
+            finally { commitStagedGy(); }
             await animarCartaParaCampoFm(feedback.newCard, zone, sourcePoint);
           };
         } else if (isEquipPlacement) {
-          animationTask = () => animarDescarteFm(feedback.equipCard || cardBeforePlacement);
+          animationTask = async () => {
+            try { await animarDescarteFm(feedback.equipCard || cardBeforePlacement); }
+            finally { commitStagedGy(); }
+          };
         } else {
           animationTask = () => animarCartaParaCampoFm(cardBeforePlacement, zone, sourcePoint);
         }
