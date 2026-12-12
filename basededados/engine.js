@@ -818,6 +818,25 @@
         targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), equipId];
         pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: Math.max(atkBonus, defBonus), atkBonus, defBonus });
         setEvent("equip-success", equipCard.Name + " equipada em " + updatedMonster.Name + ". ATK +" + atkBonus + " / DEF +" + defBonus + ".");
+      } else if (compatible && equipEffect?.action === "change_to_machine") {
+        const updatedMonster = { ...targetUnit.card, Type: 13, CardType: 13, type: 13 };
+        targetUnit.card = updatedMonster;
+        targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), equipId];
+        pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: 0 });
+        setEvent("equip-success", equipCard.Name + " transformou " + updatedMonster.Name + " em Máquina.");
+      } else if (compatible && equipEffect?.action === "harpie_copies") {
+        const harpie = cardsById.get(62);
+        const freeZones = PLAYER_MON_ZONES.filter((zone) => !state.field[zone]).slice(0, 2);
+        if (harpie && freeZones.length === 2) {
+          for (const zone of freeZones) {
+            state.field[zone] = { card: { ...harpie }, position: "ATK", faceDown: false, attackedThisTurn: false, equipmentIds: [] };
+          }
+          pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...harpie }, targetZone, bonus: 0, summonedCopies: 2 });
+          setEvent("equip-success", "Egotista Elegante invocou duas cópias da Dama Harpia.");
+        } else {
+          pushAnimFeedback({ kind: "equip-fail", equipCard, monsterCard: { ...targetUnit.card }, targetZone, bonus: 0 });
+          setEvent("equip-fail", "Egotista Elegante precisa de dois espaços MON livres e da carta Dama Harpia cadastrada.");
+        }
       } else {
         pushAnimFeedback({ kind: "equip-fail", equipCard, monsterCard: { ...targetUnit.card }, targetZone, bonus: 0 });
         setEvent("equip-fail", equipCard.Name + " não pôde ser aplicada a " + targetUnit.card.Name + ". O monstro permaneceu no campo.");
