@@ -1,0 +1,11 @@
+{
+  "1": {
+    "descriptionOverride": "O Dragão Branco possui um ataque perfurante devastador. Quando supera um monstro adversário em batalha, atravessa sua defesa e causa ao oponente o dobro do dano de batalha. Seus ataques diretos também causam dano dobrado.",
+    "effects": [
+      {
+        "trigger": "on_attack",
+        "action": "piercing_double_damage"
+      }
+    ]
+  }
+}
