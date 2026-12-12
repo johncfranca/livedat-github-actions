@@ -150,20 +150,32 @@
   }
 
   function getEquipmentCompatibility(equipCardOrId, monsterCardOrId) {
-    const equipId = typeof equipCardOrId === "object"
-      ? toFiniteNumber(equipCardOrId?.Id ?? equipCardOrId?.id)
-      : toFiniteNumber(equipCardOrId);
-    const monsterId = typeof monsterCardOrId === "object"
-      ? toFiniteNumber(monsterCardOrId?.Id ?? monsterCardOrId?.id)
-      : toFiniteNumber(monsterCardOrId);
+    const equipId = typeof equipCardOrId === "object" ? toFiniteNumber(equipCardOrId?.Id ?? equipCardOrId?.id) : toFiniteNumber(equipCardOrId);
+    const monsterId = typeof monsterCardOrId === "object" ? toFiniteNumber(monsterCardOrId?.Id ?? monsterCardOrId?.id) : toFiniteNumber(monsterCardOrId);
     if (equipId === null || monsterId === null) return false;
-    const compatibleIds = EQUIP_COMPATIBILITY.get(equipId);
-    return compatibleIds ? compatibleIds.has(monsterId) : null;
+    const entry = cardEffects[String(equipId)];
+    const effect = Array.isArray(entry?.effects) ? entry.effects.find((item) => item?.trigger === "on_equip") : null;
+    if (!effect) return EQUIP_COMPATIBILITY.get(equipId)?.has(monsterId) ?? false;
+    const condition = effect.condition || {};
+    if (condition.anyMonster) return true;
+    if (Array.isArray(condition.monsterIds) && condition.monsterIds.includes(monsterId)) return true;
+    const monster = cardsById.get(monsterId);
+    if (!monster) return false;
+    const type = toFiniteNumber(monster.Type ?? monster.CardType ?? monster.type);
+    const attribute = toFiniteNumber(monster.Attribute ?? monster.attribute);
+    if (Array.isArray(condition.excludeAttributes) && condition.excludeAttributes.includes(attribute)) return false;
+    const typeMatch = Array.isArray(condition.types) && condition.types.includes(type);
+    const attributeMatch = Array.isArray(condition.attributes) && condition.attributes.includes(attribute);
+    if (condition.matchAny) return typeMatch || attributeMatch;
+    if (Array.isArray(condition.types) || Array.isArray(condition.attributes)) return typeMatch || attributeMatch;
+    return false;
   }
 
   function isSupportedEquipment(card) {
     const id = toFiniteNumber(card?.Id ?? card?.id);
-    return id !== null && EQUIP_COMPATIBILITY.has(id);
+    const entry = id === null ? null : cardEffects[String(id)];
+    return Boolean(id !== null && (EQUIP_COMPATIBILITY.has(id) ||
+      (Array.isArray(entry?.effects) && entry.effects.some((effect) => effect?.trigger === "on_equip"))));
   }
 
   function safeParse(raw) {
@@ -787,26 +799,28 @@
       }
 
       const equipCard = card;
+      const equipId = toFiniteNumber(equipCard.Id ?? equipCard.id);
       const monsterCardId = toFiniteNumber(targetUnit.card.Id ?? targetUnit.card.id);
       const compatible = getEquipmentCompatibility(equipCard, monsterCardId) === true;
+      const equipEffect = cardEffects[String(equipId)]?.effects?.find((effect) => effect?.trigger === "on_equip");
       state.hand.splice(handIdx, 1);
       sendToGraveyard("player", equipCard);
 
-      if (compatible) {
-        const updatedMonster = {
-          ...targetUnit.card,
-          Attack: getCardAtk(targetUnit.card) + EQUIP_BONUS,
-          Defense: getCardDef(targetUnit.card) + EQUIP_BONUS
-        };
+      if (compatible && equipEffect?.action === "equip_boost") {
+        const atkBonus = toFiniteNumber(equipEffect.atk) ?? EQUIP_BONUS;
+        const defBonus = toFiniteNumber(equipEffect.def) ?? EQUIP_BONUS;
+        const updatedMonster = { ...targetUnit.card,
+          Attack: getCardAtk(targetUnit.card) + atkBonus,
+          Defense: getCardDef(targetUnit.card) + defBonus };
         updatedMonster.Atk = updatedMonster.Attack;
         updatedMonster.Def = updatedMonster.Defense;
         targetUnit.card = updatedMonster;
-        targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), toFiniteNumber(equipCard.Id ?? equipCard.id)];
-        pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: EQUIP_BONUS });
-        setEvent("equip-success", equipCard.Name + " equipada em " + updatedMonster.Name + ". ATK e DEF aumentaram em " + EQUIP_BONUS + ".");
+        targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), equipId];
+        pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: Math.max(atkBonus, defBonus), atkBonus, defBonus });
+        setEvent("equip-success", equipCard.Name + " equipada em " + updatedMonster.Name + ". ATK +" + atkBonus + " / DEF +" + defBonus + ".");
       } else {
         pushAnimFeedback({ kind: "equip-fail", equipCard, monsterCard: { ...targetUnit.card }, targetZone, bonus: 0 });
-        setEvent("equip-fail", equipCard.Name + " era incompatível. A tentativa de descartar o monstro falhou; " + targetUnit.card.Name + " permaneceu no campo e o equipamento foi para o GY.");
+        setEvent("equip-fail", equipCard.Name + " não pôde ser aplicada a " + targetUnit.card.Name + ". O monstro permaneceu no campo.");
       }
 
       finishFusionMode();
