@@ -2381,11 +2381,18 @@
       const isMonster = kind === "MONSTER";
       const attrNum = parseNum(n.Attribute ?? n.attribute);
       const attrLabel = String(n.AttributeName || ATTRIBUTE_NAMES[attrNum] || (isMonster ? "TREVAS" : "")).toUpperCase();
-      const subtypeLabel = String(n.Race || n.MonsterType || n.SubType || (isMonster ? "GUERREIRO" : kind === "MAGIC" ? "MÁGICA" : "ARMADILHA")).toUpperCase();
+      const kindLabel = ({
+        MONSTER: "MONSTRO",
+        MAGIC: "MÁGICA",
+        TRAP: "ARMADILHA",
+        RITUAL: "RITUAL",
+        EQUIP: "EQUIPAMENTO"
+      })[kind] || "CARTA";
+      const subtypeLabel = String(n.Race || n.MonsterType || n.SubType || (isMonster ? "GUERREIRO" : kindLabel)).toUpperCase();
       const rarityLabel = String(n.Rarity || n.rarity || "SECRETA").toUpperCase();
 
       const tags = [
-        `<span class="cim-tag">${isMonster ? "MONSTRO" : kind === "MAGIC" ? "MÁGICA" : "ARMADILHA"}</span>`
+        `<span class="cim-tag">${kindLabel}</span>`
       ];
       if (isMonster && attrLabel) {
         const attrClass = attrLabel === "TREVAS" ? "attr-dark" : attrLabel === "LUZ" ? "attr-light" : "";
