@@ -889,6 +889,24 @@
     return setMonsterPosition(zone, unit.position === "ATK" ? "DEF" : "ATK");
   }
 
+  let cardEffects = {};
+
+  function setCardEffects(effectData = {}) {
+    cardEffects = effectData && typeof effectData === "object" ? effectData : {};
+  }
+
+  function hasCardEffect(card, action) {
+    const id = Number(card?.Id ?? card?.id);
+    const entry = cardEffects[String(id)];
+    return Array.isArray(entry?.effects) && entry.effects.some((effect) =>
+      effect && effect.trigger === "on_attack" && effect.action === action
+    );
+  }
+
+  function getAttackDamageMultiplier(card) {
+    return hasCardEffect(card, "piercing_double_damage") ? 2 : 1;
+  }
+
   function executeDirectAttack(attackerZone) {
     if (state.duelEnded || state.activeSide !== "player" || !attackerZone) return false;
     const attacker = state.field[attackerZone];
@@ -903,11 +921,12 @@
     }
 
     const atkVal = getCardAtk(attacker.card);
+    const damage = atkVal * getAttackDamageMultiplier(attacker.card);
     attacker.attackedThisTurn = true;
     state.selectedAttackerZone = null;
 
-    applyLpChange("enemy", -atkVal);
-    setEvent("direct-attack", `Ataque Direto! ${attacker.card.Name} causou ${atkVal} de dano.`);
+    applyLpChange("enemy", -damage);
+    setEvent("direct-attack", `Ataque Direto! ${attacker.card.Name} causou ${damage} de dano.`);
     checkVictory();
     return true;
   }
@@ -982,7 +1001,8 @@
 
     if (defender.position === "ATK") {
       if (atkVal > defAtk) {
-        const dmg = atkVal - defAtk;
+        const baseDamage = atkVal - defAtk;
+        const dmg = baseDamage * getAttackDamageMultiplier(attacker.card);
         destroyCardAt(targetZone);
         applyLpChange("enemy", -dmg);
         setEvent("battle-win", `${attacker.card.Name} (${atkVal}) destruiu ${defender.card.Name} (${defAtk})! -${dmg} LP.`);
@@ -998,8 +1018,14 @@
       }
     } else {
       if (atkVal > defDef) {
+        const piercingDamage = (atkVal - defDef) * getAttackDamageMultiplier(attacker.card);
         destroyCardAt(targetZone);
-        setEvent("battle-win", `${attacker.card.Name} (${atkVal}) destruiu ${defender.card.Name} em DEF (${defDef}).`);
+        if (hasCardEffect(attacker.card, "piercing_double_damage")) {
+          applyLpChange("enemy", -piercingDamage);
+          setEvent("battle-piercing", `${attacker.card.Name} atravessou a defesa de ${defender.card.Name} e causou ${piercingDamage} de dano!`);
+        } else {
+          setEvent("battle-win", `${attacker.card.Name} (${atkVal}) destruiu ${defender.card.Name} em DEF (${defDef}).`);
+        }
       } else if (atkVal < defDef) {
         const recoil = defDef - atkVal;
         applyLpChange("player", -recoil);
@@ -1213,6 +1239,7 @@
     getCardAtk,
     getCardDef,
     getEquipmentCompatibility,
+    setCardEffects,
     isSupportedEquipment,
     resolveFusionSelection,
     refreshProfiles,
