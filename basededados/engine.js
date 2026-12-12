@@ -921,12 +921,11 @@
     }
 
     const atkVal = getCardAtk(attacker.card);
-    const damage = atkVal * getAttackDamageMultiplier(attacker.card);
     attacker.attackedThisTurn = true;
     state.selectedAttackerZone = null;
 
-    applyLpChange("enemy", -damage);
-    setEvent("direct-attack", `Ataque Direto! ${attacker.card.Name} causou ${damage} de dano.`);
+    applyLpChange("enemy", -atkVal);
+    setEvent("direct-attack", `Ataque Direto! ${attacker.card.Name} causou ${atkVal} de dano.`);
     checkVictory();
     return true;
   }
