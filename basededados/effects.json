@@ -1,6 +1,6 @@
 {
   "1": {
-    "descriptionOverride": "O Dragão Branco possui um ataque perfurante devastador. Quando supera um monstro adversário em batalha, atravessa sua defesa e causa ao oponente o dobro do dano de batalha.",
+    "descriptionOverride": "Quando o Dragão Branco ataca um monstro em Defesa e seu ATK é maior que a DEF dele, destrói esse monstro e causa ao oponente o dobro da diferença em Pontos de Vida.",
     "effects": [
       {
         "trigger": "on_attack",
