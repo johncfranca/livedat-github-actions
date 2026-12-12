@@ -1353,7 +1353,7 @@
       state.playerGy.push(normalizeCard(card));
     }
 
-    function removeHandIndicesToGy(indices) {
+    function removeHandIndicesToGy(indices, deferGy = false) {
       const uniqueDesc = Array.from(new Set(
         (Array.isArray(indices) ? indices : [])
           .filter((i) => typeof i === "number" && i >= 0 && i < state.hand.length)
@@ -1363,7 +1363,7 @@
       for (const idx of uniqueDesc) {
         const removed = state.hand.splice(idx, 1)[0];
         if (removed) {
-          pushCardToPlayerGy(removed);
+          if (!deferGy) pushCardToPlayerGy(removed);
           movedNames.push(getCardName(removed));
         }
       }
@@ -1715,6 +1715,19 @@
       el.fmFxLayer?.querySelectorAll(".fm-carta").forEach((n) => n.remove());
     }
 
+    // Todas as sequências visuais passam por uma única fila. Isso impede
+    // que fusão, descarte, equipamento e invocação disputem a mesma camada.
+    let fmAnimationQueue = Promise.resolve();
+
+    function enfileirarAnimacaoFm(label, task) {
+      const executar = () => Promise.resolve().then(task);
+      const queued = fmAnimationQueue.then(executar, executar);
+      fmAnimationQueue = queued.catch((error) => {
+        console.error(`Erro na fila de animações (${label}):`, error);
+      });
+      return queued;
+    }
+
     function criarCartaFm(card, x, y, cls = "") {
       const div = document.createElement("div");
       div.className = `fm-carta ${cls}`.trim();
@@ -1951,7 +1964,7 @@
       const names = entries.map((entry) => getCardName(entry.card));
 
       ui.animatingFm = true;
-      const moved = removeHandIndicesToGy(validIndices);
+      const moved = removeHandIndicesToGy(validIndices, true);
       if (!moved.length) {
         ui.animatingFm = false;
         return false;
@@ -1964,12 +1977,20 @@
       };
       renderAll();
 
-      (async () => {
+      enfileirarAnimacaoFm("descarte manual", async () => {
         for (const entry of entries) {
-          await animarDescarteFm(entry.card, entry.start);
+          try {
+            await animarDescarteFm(entry.card, entry.start);
+          } catch (error) {
+            console.error("Erro ao animar descarte:", error);
+          } finally {
+            // A carta só passa a ser o topo do Cemitério quando chega lá.
+            pushCardToPlayerGy(entry.card);
+            renderAll();
+          }
         }
-      })()
-        .catch((error) => console.error("Erro na animação de descarte:", error))
+      })
+        .catch((error) => console.error("Erro na sequência de descarte:", error))
         .finally(() => {
           limparCamadaFm();
           ui.animatingFm = false;
@@ -2044,13 +2065,9 @@
         const removed = state.hand.splice(idx, 1)[0];
         if (removed) removedByIndex.set(idx, removed);
       }
-      for (const entry of outcome.consumedEntries) {
-        const removed = removedByIndex.get(entry.idx);
-        if (removed) pushCardToPlayerGy(removed);
-      }
-      for (const generatedCard of (outcome.generatedDiscardCards || [])) {
-        pushCardToPlayerGy(generatedCard);
-      }
+      // As cartas são retiradas da mão agora, mas entram no Cemitério
+      // somente quando a etapa visual correspondente terminar.
+      const physicalFusionCards = new Set(orderedEntries.map((entry) => entry.card));
 
       clearFusionSelection();
       state.selectedHand = null;
@@ -2082,16 +2099,35 @@
         for (const step of outcome.steps) {
           if (step.kind === "fusion") {
             const materialPoints = step.materials.map((card) => sourcePoints.get(card) || targetCenter);
-            await animarFusaoFm(
-              step.materials.map(normalizeCard),
-              normalizeCard(step.resultCard),
-              zone,
-              materialPoints
-            );
+            try {
+              await animarFusaoFm(
+                step.materials.map(normalizeCard),
+                normalizeCard(step.resultCard),
+                zone,
+                materialPoints
+              );
+            } catch (error) {
+              console.error("Erro ao animar etapa de fusão:", error);
+            } finally {
+              // Só os materiais físicos vão ao GY; o resultado intermediário
+              // continua sendo uma carta temporária da sequência de fusão.
+              step.materials
+                .filter((card) => physicalFusionCards.has(card))
+                .forEach((card) => pushCardToPlayerGy(card));
+              renderAll();
+            }
             sourcePoints.set(step.resultCard, targetCenter);
           } else {
             const discardStart = sourcePoints.get(step.discarded) || targetCenter;
-            await animarDescarteFm(step.discarded, discardStart);
+            try {
+              await animarDescarteFm(step.discarded, discardStart);
+            } catch (error) {
+              console.error("Erro ao animar carta descartada na sequência:", error);
+            } finally {
+              // Também contempla um resultado intermediário que foi descartado.
+              pushCardToPlayerGy(step.discarded);
+              renderAll();
+            }
           }
         }
 
@@ -2107,7 +2143,7 @@
         await animarCartaParaCampoFm(finalCard, zone, revealStart);
       };
 
-      animateSequence()
+      enfileirarAnimacaoFm("sequência de fusão", animateSequence)
         .catch((error) => console.error("Erro na animação da sequência:", error))
         .finally(() => {
           limparCamadaFm();
@@ -2149,27 +2185,28 @@
         ui.animatingFm = true;
         ui.animatingResultZone = zone;
         renderAll();
-        let animation;
+        let animationTask;
         if (feedback.kind === "equip-success") {
-          animation = animarEquipamentoFm(feedback.equipCard, feedback.monsterCard, feedback.targetZone);
+          animationTask = () => animarEquipamentoFm(feedback.equipCard, feedback.monsterCard, feedback.targetZone);
         } else if (feedback.kind === "equip-fail") {
-          animation = animarDescarteFm(feedback.equipCard || cardBeforePlacement);
+          animationTask = () => animarDescarteFm(feedback.equipCard || cardBeforePlacement);
         } else if (feedback.kind === "field-fusion") {
           const target = getCenter(getSlotByZone(zone)) || { x: innerWidth * .5, y: innerHeight * .45 };
-          animation = animarFusaoFm([normalizeCard(feedback.existingCard), normalizeCard(feedback.newCard)],
+          animationTask = () => animarFusaoFm([normalizeCard(feedback.existingCard), normalizeCard(feedback.newCard)],
             normalizeCard(feedback.resultCard), zone, [target, sourcePoint]);
         } else if (feedback.kind === "field-replace") {
-          animation = (async () => {
+          animationTask = async () => {
             const target = getCenter(getSlotByZone(zone)) || sourcePoint;
             await animarDescarteFm(feedback.discardedCard, target);
             await animarCartaParaCampoFm(feedback.newCard, zone, sourcePoint);
-          })();
+          };
         } else if (isEquipPlacement) {
-          animation = animarDescarteFm(feedback.equipCard || cardBeforePlacement);
+          animationTask = () => animarDescarteFm(feedback.equipCard || cardBeforePlacement);
         } else {
-          animation = animarCartaParaCampoFm(cardBeforePlacement, zone, sourcePoint);
+          animationTask = () => animarCartaParaCampoFm(cardBeforePlacement, zone, sourcePoint);
         }
-        animation.catch((error) => console.error("Erro na animação da jogada:", error))
+        enfileirarAnimacaoFm("jogada no campo", animationTask)
+          .catch((error) => console.error("Erro na animação da jogada:", error))
           .finally(() => {
             limparCamadaFm();
             ui.animatingResultZone = null;
