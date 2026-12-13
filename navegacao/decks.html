@@ -303,11 +303,11 @@
             .ygo-deck-slot { display:flex !important; flex-direction:column !important; align-self:start !important; height:fit-content !important; min-height:0 !important; padding:1px !important; border-radius:5px !important; min-width:0; }
             .deck-card-art { display:flex !important; flex:0 0 auto !important; width:100%; height:auto !important; aspect-ratio:.70 / 1; border:0 !important; background:transparent !important; border-radius:4px !important; }
             .deck-card-art img { display:block !important; width:100%; height:100%; object-fit:contain !important; }
-            .deck-card-controls { display:flex; flex:0 0 auto !important; align-items:center; justify-content:center; gap:5px; width:100%; margin-top:0 !important; min-height:0 !important; height:9px !important; line-height:1 !important; }
-            .deck-card-control { width:8px; min-width:8px; height:8px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; font-size:6px; line-height:1; box-shadow:none; }
+            .deck-card-controls { display:flex; flex:0 0 auto !important; align-items:center; justify-content:center; gap:4px; width:100%; margin-top:-2px !important; padding:0 !important; min-height:0 !important; height:6px !important; line-height:1 !important; }
+            .deck-card-control { width:6px; min-width:6px; height:6px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; font-size:6px; line-height:1; box-shadow:none; }
             .deck-card-control-remove { color:#f87171; }
             .deck-card-control-add { color:#34d399; }
-            .deck-card-control i { font-size:6px; line-height:1; }
+            .deck-card-control i { font-size:5px; line-height:1; }
             .chest-card-art-button { padding:0; display:block; background:#0c101a; }
             /* Baú: três áreas fixas para impedir colisão entre nome, atributos e ações. */
             .chest-card-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) auto !important; align-items:center !important; gap:9px !important; padding:8px !important; min-height:78px; }
@@ -495,22 +495,22 @@
             </div>
 
             <!-- Painel de Seleção, Criação e Renomeação de Decks -->
-            <section class="relic-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <section class="relic-card rounded-2xl p-3 md:p-4 flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2.5 flex-1">
                     <!-- Seletor de Deck -->
-                    <div class="min-w-[200px] flex-1 sm:flex-initial">
+                    <div class="min-w-0 flex-1 sm:flex-initial">
                         <label class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">Deck Selecionado</label>
-                        <select id="deck-selector" onchange="selectDeckToEdit(this.value)" class="input-relic w-full rounded-xl px-3 py-2 text-xs font-semibold text-gold-400">
+                        <select id="deck-selector" onchange="selectDeckToEdit(this.value)" class="input-relic w-full rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-gold-400">
                         </select>
                     </div>
 
                     <!-- Renomear Deck -->
-                    <div class="flex-1 min-w-[200px]">
+                    <div class="flex-1 min-w-0">
                         <label class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">Nome do Deck</label>
                         <div class="flex items-center gap-1.5">
                             <input type="text" id="deck-name-input" placeholder="Nome do baralho..."
-                                class="input-relic w-full rounded-xl px-3 py-2 text-xs text-slate-100">
-                            <button onclick="renameCurrentDeck()" title="Salvar novo nome" class="px-3 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700 text-xs text-slate-200 transition shrink-0">
+                                class="input-relic w-full rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100">
+                            <button onclick="renameCurrentDeck()" title="Salvar novo nome" class="w-8 h-8 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700 text-[10px] text-slate-200 transition shrink-0">
                                 <i class="fa-solid fa-pen"></i>
                             </button>
                         </div>
@@ -518,18 +518,18 @@
                 </div>
 
                 <!-- Botões de Ação do Deck -->
-                <div class="flex flex-wrap items-center gap-2 pt-2 md:pt-4">
-                    <button onclick="createNewDeck()" class="px-3 py-2 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+                <div class="flex flex-wrap items-center gap-1.5 pt-1 md:pt-3">
+                    <button onclick="createNewDeck()" class="px-2.5 py-1.5 rounded-lg bg-obsidian-950 hover:bg-obsidian-800 border border-slate-700 text-[10px] font-semibold text-slate-200 flex items-center gap-1 transition">
                         <i class="fa-solid fa-plus text-gold-400"></i>
                         <span>Novo Deck</span>
                     </button>
 
-                    <button onclick="saveCurrentDeckDraft()" class="px-3.5 py-2 rounded-xl bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-xs font-semibold text-blue-300 flex items-center gap-1.5 transition">
+                    <button onclick="saveCurrentDeckDraft()" class="px-2.5 py-1.5 rounded-lg bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-[10px] font-semibold text-blue-300 flex items-center gap-1 transition">
                         <i class="fa-solid fa-floppy-disk"></i>
                         <span>Salvar Deck</span>
                     </button>
 
-                    <button id="btn-activate-deck" onclick="activateCurrentDeck()" class="btn-gold px-4 py-2 rounded-xl text-obsidian-950 font-bold text-xs uppercase flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <button id="btn-activate-deck" onclick="activateCurrentDeck()" class="btn-gold px-2.5 py-1.5 rounded-lg text-obsidian-950 font-bold text-[10px] uppercase flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-check-circle"></i>
                         <span>Ativar para Duelo</span>
                     </button>
