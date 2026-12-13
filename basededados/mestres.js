@@ -1,5 +1,6 @@
 (function (global) {
   "use strict";
+  const BASE_URL = new URL("./", document.currentScript.src);
   let pending = null;
   let cached = null;
 
@@ -7,16 +8,15 @@
     if (cached) return cached;
     if (pending) return pending;
     pending = (async () => {
-      const base = new URL("./", document.currentScript?.src || new URL("../basededados/mestres.js", location.href));
       const files = {
         cards: "cartamestre.json",
         fusions: "fusoesmestre.json",
-        rituals: "ritua ismestre.json".replace(" ", ""),
+        rituals: "rituaismestre.json",
         effects: "efeitosmestre.json",
         catalog: "atributosguardiansetipos.json"
       };
       const entries = await Promise.all(Object.entries(files).map(async ([key, file]) => {
-        const response = await fetch(new URL(file, base), { cache: "no-store" });
+        const response = await fetch(new URL(file, BASE_URL), { cache: "no-store" });
         if (!response.ok) throw new Error("Falha ao carregar " + file + " (" + response.status + ").");
         return [key, await response.json()];
       }));
