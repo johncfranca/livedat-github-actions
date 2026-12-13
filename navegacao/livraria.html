@@ -1074,7 +1074,9 @@
             const cardText = window.RareHunterMestres?.getCardDescriptionInfo
                 ? window.RareHunterMestres.getCardDescriptionInfo(card)
                 : { label: 'DESCRIÇÃO:', text: card.DescriptionPt || card.Descricao || card.Description || 'Sem descrição cadastrada.' };
-            document.getElementById('cim-desc').textContent = cardText.label + '\\n' + cardText.text;
+            const descriptionEl = document.getElementById('cim-desc');
+            descriptionEl.textContent = cardText.label + '\n' + cardText.text;
+            descriptionEl.style.whiteSpace = 'pre-line';
 
             const atkDefEl = document.getElementById('cim-atkdef');
             if (!isSpellOrTrap) {
