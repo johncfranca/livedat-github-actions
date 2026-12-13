@@ -1778,7 +1778,9 @@
       const fallback = getDefaultHandCenter();
       const nodes = materials.map((card, i) => {
         const point = sourcePoints[i] || fallback;
-        return criarCartaFm(card, point.x, point.y, "selecionada");
+        const node = criarCartaFm(card, point.x, point.y, "selecionada");
+        node.dataset.fmStartY = String(point.y);
+        return node;
       });
 
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1791,7 +1793,8 @@
 
         node.style.transition = "transform 320ms cubic-bezier(.2,.8,.2,1), top 320ms ease, filter 320ms ease";
         const lift = aguardarTransicaoFm(node, "transform", 480);
-        node.style.top = `${dest.y - 72 - index * 8}px`;
+        const startY = Number(node.dataset.fmStartY) || fallback.y;
+        node.style.top = `${startY - 42 - index * 5}px`;
         node.style.transform = `translate(-50%, -50%) translateY(-18px) scale(1.08) rotate(${index % 2 ? 4 : -4}deg)`;
         node.style.filter = "brightness(1.35) drop-shadow(0 0 12px rgba(120,190,255,.9))";
         await lift;
