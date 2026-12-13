@@ -922,6 +922,7 @@
 
         async function loadMasterCards() {
             const data = await window.RareHunterMestres.load();
+            window.RARE_HUNTER_BANLIST = data.banlist || { entries: [] };
             CARD_TYPES = data.catalog.types;
             CARD_ATTRIBUTES = data.catalog.attributes;
             GUARDIAN_STARS = data.catalog.guardianStars;
@@ -1145,43 +1146,28 @@
         }
 
         const BANLIST_STORAGE_KEY = 'ygo_rh_banlist_v1';
-        const DEFAULT_BANLIST_RULES = [
-            { id: 722, limit: 0, scope: 'ALL' },
-            { id: 337, limit: 1, scope: 'ALL' },
-            { id: 348, limit: 1, scope: 'RANKED' },
-            { id: 661, limit: 2, scope: 'ALL' },
-            { id: 686, limit: 2, scope: 'ALL' },
-            { id: 657, limit: 2, scope: 'ALL' },
-            { id: 380, limit: 3, scope: 'TOURNAMENTS' }
-        ];
+        const DEFAULT_BANLIST_RULES = [];
+
+        // A mesma fonte usada pela página da Banlist; não depende de uma cópia
+        // antiga salva no localStorage de cada navegador.
+        function normalizeBanlistRules(entries) {
+            return (Array.isArray(entries) ? entries : []).map(entry => ({
+                id: Number(entry.cardId ?? entry.id),
+                limit: Number(entry.maxCopies ?? entry.limit),
+                scope: String(entry.scope || 'ALL').toUpperCase()
+            })).filter(rule => Number.isInteger(rule.id) && rule.id > 0 && Number.isFinite(rule.limit));
+        }
 
         function getBanlistRules() {
-            let saved = null;
-            try {
-                const raw = localStorage.getItem(BANLIST_STORAGE_KEY);
-                if (raw) saved = JSON.parse(raw);
-            } catch (error) {
-                console.warn('Não foi possível ler a Banlist salva:', error);
-            }
-            const source = Array.isArray(saved) && saved.length ? saved : DEFAULT_BANLIST_RULES;
-            return source.map(rule => {
-                const id = Number(rule.cardId ?? rule.id);
-                const status = String(rule.status || '').toUpperCase();
-                let limit = Number(rule.maxCopies ?? rule.limit);
-                if (!Number.isFinite(limit)) {
-                    limit = status === 'BANNED' || status === 'FORBIDDEN' ? 0
-                        : status === 'LIMITED_1' || status === 'LIMITED' ? 1
-                        : status === 'LIMITED_2' || status === 'SEMI_LIMITED' ? 2 : 3;
-                }
-                return { id, limit: Math.max(0, Math.min(3, limit)), scope: String(rule.scope || 'ALL').toUpperCase() };
-            }).filter(rule => Number.isInteger(rule.id) && rule.id > 0);
+            const sharedEntries = window.RARE_HUNTER_BANLIST?.entries;
+            if (Array.isArray(sharedEntries)) return normalizeBanlistRules(sharedEntries);
+            return DEFAULT_BANLIST_RULES;
         }
 
         function getDeckCardLimit(cardId, mode = 'ALL') {
-            const applicable = getBanlistRules().filter(rule =>
-                rule.id === Number(cardId) &&
-                (rule.scope === 'ALL' || rule.scope === mode)
-            );
+            // O Deck Geral precisa respeitar a lista completa, inclusive entradas
+            // originalmente marcadas para Ranqueada ou Torneios.
+            const applicable = getBanlistRules().filter(rule => rule.id === Number(cardId));
             return applicable.length ? Math.min(...applicable.map(rule => rule.limit)) : 3;
         }
 
