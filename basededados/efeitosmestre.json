@@ -1,6 +1,6 @@
 {
   "1": {
-    "descriptionOverride": "Quando o Dragão Branco ataca um monstro em Defesa e seu ATK é maior que a DEF dele, destrói esse monstro e causa ao oponente o dobro da diferença em Pontos de Vida.",
+    "descriptionOverride": "Se este card atacar um monstro em Posição de Defesa, cause o dobro de dano de batalha perfurante ao seu oponente.",
     "effects": [
       {
         "trigger": "on_attack",
