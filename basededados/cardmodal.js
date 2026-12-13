@@ -511,4 +511,6 @@
     const cardText = window.RareHunterMestres?.getCardDescriptionInfo
       ? window.RareHunterMestres.getCardDescriptionInfo(card)
       : { label: "DESCRIÇÃO:", text: String(card.DescriptionPt || card.Descricao || card.Description || card.description || "Sem descrição disponível.").replace(/\r\n/g, "\n").trim() };
-    document.getElementById("ygoCimDesc").textContent = cardText.label + "\n" + cardText.text;;
+    const descriptionEl = document.getElementById("ygoCimDesc");
+    descriptionEl.textContent = cardText.label + "\n" + cardText.text;
+    descriptionEl.style.whiteSpace = "pre-line";
