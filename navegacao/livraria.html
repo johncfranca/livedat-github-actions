@@ -663,6 +663,9 @@
         function getLibraryCardImageCandidates(cardId) {
             const candidates = [];
             IMG_DIRS.forEach(dir => IMG_EXTS.forEach(ext => candidates.push(`${dir}/${cardId}.${ext}`)));
+            const card = cardsMap.get(Number(cardId));
+            const cardCode = Number(card?.CardCode ?? card?.cardCode ?? card?.card_code ?? 0);
+            if (cardCode > 0) candidates.push("https://images.ygoprodeck.com/images/cards/" + cardCode + ".jpg");
             return candidates;
         }
 
