@@ -57,5 +57,13 @@
     return pending;
   }
 
-  global.RareHunterMestres = { load, clearCache: () => { cached = null; pending = null; } };
+  function getCardDescription(card) {
+    const id = Number(card?.Id ?? card?.id ?? card?.CardId ?? card?.card_id);
+    const effectEntry = Number.isFinite(id) ? (cached?.effects?.[String(id)] ?? cached?.effects?.[id]) : null;
+    const override = typeof effectEntry?.descriptionOverride === "string" ? effectEntry.descriptionOverride.trim() : "";
+    if (override) return override;
+    return String(card?.DescriptionPt ?? card?.Descricao ?? card?.Description ?? card?.description ?? "Sem descrição cadastrada.").trim();
+  }
+
+  global.RareHunterMestres = { load, getCardDescription, clearCache: () => { cached = null; pending = null; } };
 })(window);
