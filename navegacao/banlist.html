@@ -97,6 +97,30 @@
         .animate-fade {
             animation: fadeIn 0.2s ease-out forwards;
         }
+
+        /* Banlist compacta para leitura em celulares */
+        @media (max-width: 640px) {
+            main { padding: 0.75rem !important; gap: 0.85rem !important; }
+            header { padding: 0.55rem 0.7rem !important; }
+            header h2 { font-size: 0.78rem !important; line-height: 1.2; }
+            header p { font-size: 9px !important; }
+            #sidebar { width: min(82vw, 260px); }
+            main > section { border-radius: 0.85rem !important; }
+            main .relic-card { padding: 0.65rem !important; }
+            main section.grid { gap: 0.45rem !important; }
+            main section.grid button { min-height: 74px; }
+            main section.grid button strong { font-size: 1.15rem !important; }
+            main section.grid button span { font-size: 9px !important; }
+            #banlist-search { font-size: 11px !important; padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+            #banlist-sections { gap: 0.85rem !important; }
+            #banlist-sections article { gap: 0.55rem !important; padding: 0.55rem !important; border-radius: 0.75rem !important; }
+            #banlist-sections article > div:first-child { width: 2.8rem !important; height: 4rem !important; }
+            #banlist-sections h4 { font-size: 0.72rem !important; }
+            #banlist-sections p { font-size: 9px !important; line-height: 1.25 !important; }
+            #banlist-sections .font-mono { font-size: 9px !important; }
+            #banlist-sections .grid { gap: 0.45rem !important; }
+            #tab-ALL, #tab-BANNED, #tab-LIMITED_1, #tab-SEMI_LIMITED, #tab-WATCHLIST { padding: 0.35rem 0.55rem !important; font-size: 9px !important; }
+        }
     </style>
 </head>
 <body class="text-slate-200 antialiased selection:bg-gold-500 selection:text-obsidian-950 flex flex-col lg:flex-row min-h-screen">
@@ -264,7 +288,7 @@
 
         <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-6">
 
-            <!-- RESUMO RÁPIDO POR STATUS (BANIDA / LIMITADA A 1 / LIMITADA A 2 / SEMILIMITADA / OBSERVAÇÃO) -->
+            <!-- RESUMO RÁPIDO POR STATUS -->
             <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <button onclick="setStatusFilter('BANNED')" class="relic-card rounded-2xl p-3.5 text-left hover:border-red-500/50 transition group">
                     <div class="flex items-center justify-between">
@@ -282,15 +306,6 @@
                     </div>
                     <strong id="count-lim1" class="font-display text-2xl font-bold text-amber-300 block mt-1">0</strong>
                     <span class="text-[10px] text-slate-400">Máx. 1 cópia por Deck</span>
-                </button>
-
-                <button onclick="setStatusFilter('LIMITED_2')" class="relic-card rounded-2xl p-3.5 text-left hover:border-orange-400/50 transition group">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-orange-400">Limitada a 2</span>
-                        <i class="fa-solid fa-2 text-orange-400/80 text-xs"></i>
-                    </div>
-                    <strong id="count-lim2" class="font-display text-2xl font-bold text-orange-300 block mt-1">0</strong>
-                    <span class="text-[10px] text-slate-400">Máx. 2 cópias por Deck</span>
                 </button>
 
                 <button onclick="setStatusFilter('SEMI_LIMITED')" class="relic-card rounded-2xl p-3.5 text-left hover:border-sky-400/50 transition group">
@@ -370,10 +385,6 @@
                             class="px-3 py-1.5 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-slate-300 font-medium transition">
                             Limitada a 1
                         </button>
-                        <button onclick="setStatusFilter('LIMITED_2')" id="tab-LIMITED_2"
-                            class="px-3 py-1.5 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-slate-300 font-medium transition">
-                            Limitada a 2
-                        </button>
                         <button onclick="setStatusFilter('SEMI_LIMITED')" id="tab-SEMI_LIMITED"
                             class="px-3 py-1.5 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-slate-300 font-medium transition">
                             Semilimitada
@@ -395,10 +406,6 @@
                         <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
                         <span class="text-slate-300"><strong class="text-amber-300">Limitada a 1:</strong> até 1 cópia por Deck.</span>
                     </div>
-                    <div class="bg-obsidian-950/85 border border-orange-400/20 rounded-xl px-3 py-2 flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-orange-400 shrink-0"></span>
-                        <span class="text-slate-300"><strong class="text-orange-300">Limitada a 2:</strong> até 2 cópias por Deck.</span>
-                    </div>
                     <div class="bg-obsidian-950/85 border border-sky-400/20 rounded-xl px-3 py-2 flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
                         <span class="text-slate-300"><strong class="text-sky-300">Semilimitada / Obs.:</strong> controle de consistência e meta.</span>
@@ -419,73 +426,13 @@
 
         // ===================================================================
         // CONFIGURAÇÃO CENTRAL DA BANLIST
-        // Edite aqui as regras, categorias (BANNED, LIMITED_1, LIMITED_2,
-        // SEMI_LIMITED, WATCHLIST), escopo (RANKED, TOURNAMENTS, ALL) e motivos.
+        // As regras são carregadas de basededados/banlistmestre.json.
         // ===================================================================
         const BANLIST_CONFIG = {
-            versionLabel: 'Temporada Atual • v1.0',
-            updatedAt: '10/12/2026',
-            notes: 'Regras dedicadas exclusivamente à restrição de cópias nas partidas do servidor. Sempre confira aqui antes de montar ou validar seu Deck.',
-            entries: [
-                // BANIDAS (0 cópias)
-                {
-                    cardId: 722,
-                    status: 'BANNED',
-                    maxCopies: 0,
-                    scope: 'ALL',
-                    reason: 'Presença de campo excessiva e difícil remoção nos turnos iniciais.'
-                },
-
-                // LIMITADAS A 1 CÓPIA
-                {
-                    cardId: 337,
-                    status: 'LIMITED_1',
-                    maxCopies: 1,
-                    scope: 'ALL',
-                    reason: 'Poder ofensivo elevado; limitada a 1 cópia para evitar pressão imediata em duplicata.'
-                },
-                {
-                    cardId: 348,
-                    status: 'LIMITED_1',
-                    maxCopies: 1,
-                    scope: 'RANKED',
-                    reason: 'Peça-chave de combos e fusões; restrita a 1 cópia para maior variedade de Decks.'
-                },
-
-                // LIMITADAS A 2 CÓPIAS
-                {
-                    cardId: 661,
-                    status: 'LIMITED_2',
-                    maxCopies: 2,
-                    scope: 'ALL',
-                    reason: 'Alto impacto em rotações ofensivas; limitada a 2 cópias por Deck.'
-                },
-                {
-                    cardId: 686,
-                    status: 'LIMITED_2',
-                    maxCopies: 2,
-                    scope: 'ALL',
-                    reason: 'Força bruta consistente por fusão; teto de 2 cópias mantém o ritmo equilibrado.'
-                },
-
-                // SEMILIMITADAS
-                {
-                    cardId: 657,
-                    status: 'SEMI_LIMITED',
-                    maxCopies: 2,
-                    scope: 'ALL',
-                    reason: 'Versatilidade em campo; em teste de consistência com limite ajustado.'
-                },
-
-                // EM OBSERVAÇÃO
-                {
-                    cardId: 380,
-                    status: 'WATCHLIST',
-                    maxCopies: 3,
-                    scope: 'TOURNAMENTS',
-                    reason: 'Monitorada em torneios por frequência de uso em estratégias específicas.'
-                }
-            ]
+            versionLabel: 'Temporada Atual',
+            updatedAt: '--/--/----',
+            notes: 'Regras compartilhadas com a montagem do Deck.',
+            entries: []
         };
 
         const STATUS_META = {
@@ -504,14 +451,6 @@
                 cardBorder: 'border-amber-500/25 hover:border-amber-500/50',
                 headerIcon: 'fa-1 text-amber-400',
                 headerColor: 'text-amber-300'
-            },
-            LIMITED_2: {
-                label: 'Limitada a 2',
-                badgeText: 'Máx. 2 Cópias',
-                pillClass: 'bg-orange-950/85 text-orange-300 border-orange-400/40',
-                cardBorder: 'border-orange-400/25 hover:border-orange-400/50',
-                headerIcon: 'fa-2 text-orange-400',
-                headerColor: 'text-orange-300'
             },
             SEMI_LIMITED: {
                 label: 'Semilimitada',
@@ -614,7 +553,7 @@
 
         function setStatusFilter(status) {
             activeStatusFilter = status;
-            ['ALL', 'BANNED', 'LIMITED_1', 'LIMITED_2', 'SEMI_LIMITED', 'WATCHLIST'].forEach(st => {
+            ['ALL', 'BANNED', 'LIMITED_1', 'SEMI_LIMITED', 'WATCHLIST'].forEach(st => {
                 const btn = document.getElementById(`tab-${st}`);
                 if (!btn) return;
                 if (st === status) {
@@ -642,7 +581,6 @@
             const scoped = BANLIST_CONFIG.entries.filter(e => matchesScope(e.scope));
             document.getElementById('count-banned').textContent = scoped.filter(e => e.status === 'BANNED').length;
             document.getElementById('count-lim1').textContent = scoped.filter(e => e.status === 'LIMITED_1').length;
-            document.getElementById('count-lim2').textContent = scoped.filter(e => e.status === 'LIMITED_2').length;
             document.getElementById('count-semi').textContent = scoped.filter(e => e.status === 'SEMI_LIMITED').length;
             document.getElementById('count-watch').textContent = scoped.filter(e => e.status === 'WATCHLIST').length;
         }
@@ -732,7 +670,7 @@
             }
 
             const order = activeStatusFilter === 'ALL'
-                ? ['BANNED', 'LIMITED_1', 'LIMITED_2', 'SEMI_LIMITED', 'WATCHLIST']
+                ? ['BANNED', 'LIMITED_1', 'SEMI_LIMITED', 'WATCHLIST']
                 : [activeStatusFilter];
 
             const sectionsHtml = order.map(statusKey => {
@@ -774,7 +712,9 @@
 
         (async function bootstrapBanlist() {
             loadSession();
-            renderHeaderInfo();
+            const response = await fetch('../basededados/banlistmestre.json', { cache: 'no-store' });
+            if (!response.ok) throw new Error('Não foi possível carregar a Banlist mestre.');
+            Object.assign(BANLIST_CONFIG, await response.json());
             await loadMasterCards();
             renderBanlist();
         })();
