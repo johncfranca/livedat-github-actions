@@ -2845,6 +2845,22 @@
         const pc = document.createElement("div");
         pc.className = "placed-card" + (z.includes("-m-") && item.position === "DEF" ? " def-rotated" : "");
         pc.draggable = !state.duelEnded && !ui.animatingFm && state.activeSide === "player" && z.startsWith("player-m-") && item.position === "ATK" && !item.attackedThisTurn && ui.turnCounter > 1;
+
+        // No mobile, tocar diretamente no monstro em ATK seleciona o atacante.
+        // O clique não deve propagar para o slot, evitando selecionar e cancelar
+        // a seleção no mesmo toque. O ícone de espada continua disponível como alternativa.
+        if (z.startsWith("player-m-") && item.position === "ATK") {
+          pc.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (state.duelEnded || ui.animatingFm) return;
+            clearFusionSelection();
+            state.selectedHand = null;
+            state.pendingPlacement = null;
+            if (engine.selectAttacker(z)) tocarSfx("click");
+            renderAll();
+          });
+        }
+
         const cid = getCardId(fieldCard);
         if (cid !== null && cid !== undefined && !item.faceDown) pc.dataset.cardId = String(cid);
 
