@@ -625,7 +625,7 @@
     <!-- JAVASCRIPT (Dicionários do Forbidden Memories + Leitor JSON)          -->
     <!-- ===================================================================== -->
     <script>
-        const CARD_TYPES = {
+        let CARD_TYPES = {
             0: 'Dragon', 1: 'Spellcaster', 2: 'Zombie', 3: 'Warrior',
             4: 'Beast-Warrior', 5: 'Beast', 6: 'Winged Beast', 7: 'Fiend',
             8: 'Fairy', 9: 'Insect', 10: 'Dinosaur', 11: 'Reptile',
@@ -634,12 +634,12 @@
             20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip'
         };
 
-        const CARD_ATTRIBUTES = {
+        let CARD_ATTRIBUTES = {
             0: 'LUZ', 1: 'TREVAS', 2: 'TERRA', 3: 'ÁGUA',
             4: 'FOGO', 5: 'VENTO', 6: 'DIVINO', 7: 'MAGIA/ARMADILHA'
         };
 
-        const GUARDIAN_STARS = {
+        let GUARDIAN_STARS = {
             0: { name: 'Nenhum', icon: '✦' },
             1: { name: 'Marte', icon: '♂' },
             2: { name: 'Júpiter', icon: '♃' },
@@ -817,6 +817,9 @@
         async function loadMasterJson() {
             try {
                 const data = await window.RareHunterMestres.load();
+            CARD_TYPES = data.catalog.types;
+            CARD_ATTRIBUTES = data.catalog.attributes;
+            GUARDIAN_STARS = data.catalog.guardianStars;
                 processCardsDatabase(data.cards);
                 await saveCardsToChromeCache(data.cards);
             } catch (error) {
