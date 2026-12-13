@@ -1138,44 +1138,8 @@
             showFeedback('success', `"${deck.name}" agora é o seu Deck Ativo para os duelos!`);
         }
 
-        const BANLIST_STORAGE_KEY = 'ygo_rh_banlist_v1';
-        const DEFAULT_BANLIST_RULES = [];
-
-        // A mesma fonte usada pela página da Banlist; não depende de uma cópia
-        // antiga salva no localStorage de cada navegador.
-        function normalizeBanlistRules(entries) {
-            return (Array.isArray(entries) ? entries : []).map(entry => ({
-                id: Number(entry.cardId ?? entry.id),
-                limit: Number(entry.maxCopies ?? entry.limit),
-                scope: String(entry.scope || 'ALL').toUpperCase()
-            })).filter(rule => Number.isInteger(rule.id) && rule.id > 0 && Number.isFinite(rule.limit));
-        }
-
-        function getBanlistRules() {
-            const sharedEntries = window.RARE_HUNTER_BANLIST?.entries;
-            if (Array.isArray(sharedEntries)) return normalizeBanlistRules(sharedEntries);
-            return DEFAULT_BANLIST_RULES;
-        }
-
-        function getDeckCardLimit(cardId, mode = 'ALL') {
-            // O Deck Geral precisa respeitar a lista completa, inclusive entradas
-            // originalmente marcadas para Ranqueada ou Torneios.
-            const applicable = getBanlistRules().filter(rule => rule.id === Number(cardId));
-            return applicable.length ? Math.min(...applicable.map(rule => rule.limit)) : 3;
-        }
-
-        function getDeckBanlistViolations(cardIds, mode = 'ALL') {
-            const counts = new Map();
-            (Array.isArray(cardIds) ? cardIds : []).forEach(id => {
-                const numericId = Number(id);
-                counts.set(numericId, (counts.get(numericId) || 0) + 1);
-            });
-            return Array.from(counts.entries()).map(([id, count]) => ({
-                id,
-                count,
-                limit: getDeckCardLimit(id, mode)
-            })).filter(item => item.count > item.limit);
-        }
+        // A montagem do Deck é livre para permitir o uso de qualquer carta no Free Duel.
+        // A validação da Banlist deve acontecer somente no fluxo de entrada do PvP online.
 
         function addCardToEditingDeck(cardId) {
             const deck = getSelectedDeck();
