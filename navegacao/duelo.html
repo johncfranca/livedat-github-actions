@@ -1142,7 +1142,7 @@
     ];
     const IMG_EXTS = ["png", "jpg", "jpeg", "webp", "PNG", "JPG", "JPEG", "WEBP"];
 
-    const GUARDIAN_STAR_INFO = {
+    let GUARDIAN_STAR_INFO = {
       1: { name: "Lua", icon: "☽" },
       2: { name: "Sol", icon: "☀" },
       3: { name: "Mercúrio", icon: "☿" },
@@ -1155,7 +1155,7 @@
       10: { name: "Plutão", icon: "♇" }
     };
 
-    const ATTRIBUTE_NAMES = {
+    let ATTRIBUTE_NAMES = {
       1: "LUZ",
       2: "TREVAS",
       3: "TERRA",
@@ -3167,6 +3167,9 @@
     async function bootDb() {
       try {
         const masters = await window.RareHunterMestres.load();
+        GUARDIAN_STAR_INFO = masters.catalog.guardianStars;
+        ATTRIBUTE_NAMES = masters.catalog.attributes;
+        engine.setCatalog?.(masters.catalog);
         ui.cardEffects = masters.effects || {};
         engine.setCardEffects?.(ui.cardEffects);
         applyProfiles();
