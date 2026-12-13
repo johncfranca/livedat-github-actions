@@ -305,10 +305,11 @@
             .ygo-deck-slot { position:relative !important; padding:1px !important; border-radius:5px !important; min-width:0; }
             .deck-card-art { display:flex !important; width:100%; aspect-ratio:.70 / 1; border:0 !important; background:transparent !important; border-radius:4px !important; }
             .deck-card-art img { display:block !important; width:100%; height:100%; object-fit:contain !important; }
-            .deck-card-controls { display:grid; grid-template-columns:1fr 1fr; gap:2px; width:100%; margin-top:2px; }
-            .deck-card-control { min-width:0; height:16px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:3px; font-size:8px; line-height:1; box-shadow:none; }
-            .deck-card-control-remove { background:rgba(127,29,29,.82); border:1px solid rgba(252,165,165,.5); color:#fecaca; }
-            .deck-card-control-add { background:rgba(6,78,59,.82); border:1px solid rgba(52,211,153,.5); color:#a7f3d0; }
+            .deck-card-controls { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; margin-top:2px; min-height:14px; }
+            .deck-card-control { width:13px; min-width:13px; height:13px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; font-size:9px; line-height:1; box-shadow:none; }
+            .deck-card-control-remove { color:#f87171; }
+            .deck-card-control-add { color:#34d399; }
+            .deck-card-control i { font-size:9px; }
             .chest-card-art-button { padding:0; display:block; background:#0c101a; }
             /* Baú: três áreas fixas para impedir colisão entre nome, atributos e ações. */
             .chest-card-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) auto !important; align-items:center !important; gap:9px !important; padding:8px !important; min-height:78px; }
@@ -1252,11 +1253,11 @@
                                 </div>
                             </div>
                             <div class="deck-card-controls" aria-label="Ações da carta">
+                                <button type="button" class="deck-card-control deck-card-control-add" onclick="event.stopPropagation(); addCardToEditingDeck(${id})" aria-label="Adicionar outra cópia de ${card.Name}" title="Adicionar uma cópia">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
                                 <button type="button" class="deck-card-control deck-card-control-remove" onclick="event.stopPropagation(); removeOneCopyFromDeck(${id})" aria-label="Remover uma cópia de ${card.Name}" title="Remover uma cópia">
                                     <i class="fa-solid fa-minus"></i>
-                                </button>
-                                <button type="button" class="deck-card-control deck-card-control-add" onclick="event.stopPropagation(); addCardToEditingDeck(${id})" aria-label="Adicionar outra cópia de ${card.Name}" title="Adicionar outra cópia">
-                                    <i class="fa-solid fa-plus"></i>
                                 </button>
                             </div>
                         </div>
