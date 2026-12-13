@@ -510,7 +510,7 @@
                         <div class="flex items-center gap-1.5">
                             <input type="text" id="deck-name-input" placeholder="Nome do baralho..."
                                 class="input-relic w-full rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100">
-                            <button onclick="renameCurrentDeck()" title="Salvar novo nome" class="w-8 h-8 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700 text-[10px] text-slate-200 transition shrink-0">
+                            <button id="btn-rename-deck" onclick="renameCurrentDeck()" title="Aplicar nome na edição" class="hidden w-8 h-8 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700 text-[10px] text-slate-200 transition shrink-0">
                                 <i class="fa-solid fa-pen"></i>
                             </button>
                         </div>
@@ -524,9 +524,19 @@
                         <span>Novo Deck</span>
                     </button>
 
-                    <button onclick="saveCurrentDeckDraft()" class="px-2.5 py-1.5 rounded-lg bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-[10px] font-semibold text-blue-300 flex items-center gap-1 transition">
+                    <button id="btn-edit-deck" onclick="beginDeckEdit()" class="px-2.5 py-1.5 rounded-lg bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-[10px] font-semibold text-blue-300 flex items-center gap-1 transition">
+                        <i class="fa-solid fa-pen"></i>
+                        <span>Editar</span>
+                    </button>
+
+                    <button id="btn-cancel-deck-edit" onclick="cancelDeckEdit()" class="hidden px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 border border-red-500/40 text-[10px] font-semibold text-red-300 items-center gap-1 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Cancelar</span>
+                    </button>
+
+                    <button id="btn-save-deck" onclick="saveCurrentDeckDraft()" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-[10px] font-semibold text-emerald-300 items-center gap-1 transition">
                         <i class="fa-solid fa-floppy-disk"></i>
-                        <span>Salvar Deck</span>
+                        <span>Salvar</span>
                     </button>
 
                     <button id="btn-activate-deck" onclick="activateCurrentDeck()" class="btn-gold px-2.5 py-1.5 rounded-lg text-obsidian-950 font-bold text-[10px] uppercase flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -549,14 +559,14 @@
                                     <i class="fa-solid fa-bolt mr-1"></i>ATIVO EM DUELO
                                 </span>
                             </div>
-                            <p class="text-[11px] text-slate-400">Agrupadas por cópia • Clique para remover 1 • Botão direito ou (i) para detalhes</p>
+                            <p id="deck-view-hint" class="text-[11px] text-slate-400">Visualização protegida • Toque em Editar para alterar</p>
                         </div>
 
                         <div class="flex items-center gap-2">
                             <span id="deck-counter-badge" class="px-3 py-1 rounded-lg text-xs font-mono font-bold bg-obsidian-950 border border-gold-500/30 text-gold-400">
                                 40 / 40
                             </span>
-                            <button onclick="clearEditingDeck()" title="Esvaziar deck em edição" class="p-2 rounded-lg bg-obsidian-950 border border-slate-800 text-slate-400 hover:text-red-400 transition text-xs">
+                            <button id="btn-clear-deck" onclick="clearEditingDeck()" title="Esvaziar deck em edição" class="hidden p-2 rounded-lg bg-obsidian-950 border border-slate-800 text-slate-400 hover:text-red-400 transition text-xs">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </div>
@@ -699,6 +709,10 @@
             activeDeckId: null,
             selectedDeckId: null
         };
+
+        // Edição isolada: nada é persistido até o usuário tocar em Salvar.
+        let deckEditDraft = null;
+        let deckEditIsNew = false;
 
         function getPrimaryCardImage(card) {
             const id = Number(card && card.Id);
@@ -1077,62 +1091,127 @@
             return accountData.decks.find(d => d.id === accountData.selectedDeckId) || accountData.decks[0];
         }
 
+        function getWorkingDeck() {
+            return deckEditDraft || getSelectedDeck();
+        }
+
+        function setDeckEditUI(isEditing) {
+            document.getElementById('btn-edit-deck').classList.toggle('hidden', isEditing);
+            document.getElementById('btn-cancel-deck-edit').classList.toggle('hidden', !isEditing);
+            document.getElementById('btn-cancel-deck-edit').classList.toggle('flex', isEditing);
+            document.getElementById('btn-save-deck').classList.toggle('hidden', !isEditing);
+            document.getElementById('btn-save-deck').classList.toggle('flex', isEditing);
+            document.getElementById('btn-rename-deck').classList.toggle('hidden', !isEditing);
+            document.getElementById('btn-clear-deck').classList.toggle('hidden', !isEditing);
+            document.getElementById('deck-name-input').disabled = !isEditing;
+            document.getElementById('deck-selector').disabled = isEditing;
+            document.getElementById('deck-view-hint').textContent = isEditing
+                ? 'Modo de edição • Alterações só entram em vigor ao salvar'
+                : 'Visualização protegida • Toque em Editar para alterar';
+        }
+
+        function beginDeckEdit() {
+            if (deckEditDraft) return;
+            const deck = getSelectedDeck();
+            if (!deck) return;
+            deckEditDraft = { ...deck, cards: [...deck.cards] };
+            deckEditIsNew = false;
+            setDeckEditUI(true);
+            renderAll();
+            showFeedback('info', 'Edição liberada. Suas alterações só serão gravadas quando você tocar em Salvar.');
+        }
+
+        function cancelDeckEdit() {
+            if (!deckEditDraft) return;
+            deckEditDraft = null;
+            deckEditIsNew = false;
+            setDeckEditUI(false);
+            renderAll();
+            showFeedback('info', 'Edição cancelada. O deck voltou à última versão salva.');
+        }
+
         function selectDeckToEdit(deckId) {
+            if (deckEditDraft) {
+                showFeedback('error', 'Salve ou cancele a edição antes de trocar de deck.');
+                renderDeckControls();
+                return;
+            }
             accountData.selectedDeckId = deckId;
             persistAccountData();
             renderAll();
         }
 
         function createNewDeck() {
+            if (deckEditDraft) {
+                showFeedback('error', 'Salve ou cancele a edição atual antes de criar outro deck.');
+                return;
+            }
             const nextNum = accountData.decks.length + 1;
-            const newId = 'deck_' + Date.now();
-            accountData.decks.push({
-                id: newId,
+            deckEditDraft = {
+                id: 'deck_' + Date.now(),
                 name: `Novo Deck #${nextNum}`,
                 cards: []
-            });
-            accountData.selectedDeckId = newId;
-            persistAccountData();
+            };
+            deckEditIsNew = true;
+            setDeckEditUI(true);
             renderAll();
-            showFeedback('info', `Novo baralho criado! Adicione cartas do seu Baú e salve quando quiser.`);
+            showFeedback('info', 'Novo deck criado em rascunho. Adicione cartas e salve para confirmar.');
         }
 
         function renameCurrentDeck() {
-            const deck = getSelectedDeck();
+            if (!deckEditDraft) return;
             const newName = document.getElementById('deck-name-input').value.trim();
             if (!newName) {
                 showFeedback('error', 'Digite um nome válido para o deck.');
                 return;
             }
-            deck.name = newName;
-            persistAccountData();
+            deckEditDraft.name = newName;
             renderDeckControls();
-            showFeedback('success', `Deck renomeado para "${newName}".`);
+            showFeedback('info', 'Nome atualizado no rascunho. Toque em Salvar para confirmar.');
         }
 
         function saveCurrentDeckDraft() {
-            const deck = getSelectedDeck();
+            if (!deckEditDraft) return;
             const inputName = document.getElementById('deck-name-input').value.trim();
-            if (inputName) deck.name = inputName;
-            persistAccountData();
-            renderDeckControls();
-
-            if (deck.cards.length < 40) {
-                showFeedback('info', `Rascunho "${deck.name}" salvo (${deck.cards.length}/40 cartas). Complete 40 cartas para poder ativá-lo para duelo.`);
+            if (!inputName) {
+                showFeedback('error', 'Digite um nome válido para o deck.');
+                return;
+            }
+            deckEditDraft.name = inputName;
+            if (deckEditIsNew) {
+                accountData.decks.push({ ...deckEditDraft, cards: [...deckEditDraft.cards] });
+                accountData.selectedDeckId = deckEditDraft.id;
             } else {
-                showFeedback('success', `Deck "${deck.name}" salvo com 40/40 cartas!`);
+                const index = accountData.decks.findIndex(d => d.id === deckEditDraft.id);
+                if (index < 0) {
+                    showFeedback('error', 'Não foi possível localizar o deck original. Cancele e tente novamente.');
+                    return;
+                }
+                accountData.decks[index] = { ...deckEditDraft, cards: [...deckEditDraft.cards] };
+            }
+            const savedDeck = { ...deckEditDraft, cards: [...deckEditDraft.cards] };
+            deckEditDraft = null;
+            deckEditIsNew = false;
+            persistAccountData();
+            setDeckEditUI(false);
+            renderAll();
+            if (savedDeck.cards.length < 40) {
+                showFeedback('success', `"${savedDeck.name}" salvo (${savedDeck.cards.length}/40 cartas).`);
+            } else {
+                showFeedback('success', `Deck "${savedDeck.name}" salvo com 40/40 cartas!`);
             }
         }
 
         function activateCurrentDeck() {
+            if (deckEditDraft) {
+                showFeedback('error', 'Salve ou cancele as alterações antes de ativar o deck.');
+                return;
+            }
             const deck = getSelectedDeck();
             if (deck.cards.length !== 40) {
                 showFeedback('error', `Você precisa de exatamente 40 cartas para ativar este deck (atual: ${deck.cards.length}/40).`);
                 return;
             }
-            const inputName = document.getElementById('deck-name-input').value.trim();
-            if (inputName) deck.name = inputName;
-
             accountData.activeDeckId = deck.id;
             persistAccountData();
             renderAll();
@@ -1143,41 +1222,37 @@
         // A validação da Banlist deve acontecer somente no fluxo de entrada do PvP online.
 
         function addCardToEditingDeck(cardId) {
-            const deck = getSelectedDeck();
+            if (!deckEditDraft) return;
+            const deck = getWorkingDeck();
             if (deck.cards.length >= 40) {
                 showFeedback('error', 'Este deck já atingiu o limite máximo de 40 cartas.');
                 return;
             }
-
             const ownedQty = accountData.chest[cardId] || 0;
-            const inDeckQty = deck.cards.filter(id => id === cardId).length;
-
+            const inDeckQty = deck.cards.filter(id => Number(id) === Number(cardId)).length;
             if (inDeckQty >= ownedQty) {
                 showFeedback('error', 'Você não possui mais cópias disponíveis desta carta no seu Baú.');
                 return;
             }
-
-            deck.cards.push(cardId);
-            persistAccountData();
+            deck.cards.push(Number(cardId));
             renderAll();
         }
 
         function removeOneCopyFromDeck(cardId) {
-            const deck = getSelectedDeck();
-            const idx = deck.cards.lastIndexOf(cardId);
+            if (!deckEditDraft) return;
+            const deck = getWorkingDeck();
+            const idx = deck.cards.map(Number).lastIndexOf(Number(cardId));
             if (idx !== -1) {
                 deck.cards.splice(idx, 1);
-                persistAccountData();
                 renderAll();
             }
         }
 
         function clearEditingDeck() {
-            const deck = getSelectedDeck();
-            deck.cards = [];
-            persistAccountData();
+            if (!deckEditDraft) return;
+            deckEditDraft.cards = [];
             renderAll();
-            showFeedback('info', `As cartas de "${deck.name}" foram removidas para edição.`);
+            showFeedback('info', 'Cartas removidas do rascunho. Salve para confirmar ou cancele para restaurar.');
         }
 
         function populateTypeSelect() {
@@ -1191,7 +1266,7 @@
         }
 
         function renderDeckControls() {
-            const deck = getSelectedDeck();
+            const deck = getWorkingDeck();
             const selector = document.getElementById('deck-selector');
             selector.innerHTML = accountData.decks.map(d => {
                 const isActive = d.id === accountData.activeDeckId;
@@ -1201,6 +1276,7 @@
             }).join('');
 
             document.getElementById('deck-name-input').value = deck.name;
+            setDeckEditUI(!!deckEditDraft);
 
             const isCurrentActive = deck.id === accountData.activeDeckId;
             const activeBadge = document.getElementById('active-badge');
@@ -1219,7 +1295,7 @@
             }
 
             const activateBtn = document.getElementById('btn-activate-deck');
-            activateBtn.disabled = deck.cards.length !== 40;
+            activateBtn.disabled = deckEditDraft !== null || deck.cards.length !== 40;
             activateBtn.title = deck.cards.length === 40 
                 ? 'Definir este deck como ativo para duelar' 
                 : 'Complete 40 cartas para ativar este deck';
@@ -1227,7 +1303,7 @@
 
         function renderAll() {
             renderDeckControls();
-            const deck = getSelectedDeck();
+            const deck = getWorkingDeck();
 
             const deckContainer = document.getElementById('deck-list');
             if (deck.cards.length === 0) {
@@ -1250,7 +1326,7 @@
                                     <span class="text-[8px] text-slate-400 leading-tight line-clamp-2">${card.TypeLabel}</span>
                                 </div>
                             </div>
-                            <div class="deck-card-controls" aria-label="Ações da carta">
+                            <div class="deck-card-controls ${deckEditDraft ? '' : 'hidden'}" aria-label="Ações da carta">
                                 <button type="button" class="deck-card-control deck-card-control-add" onclick="event.stopPropagation(); addCardToEditingDeck(${id})" aria-label="Adicionar outra cópia de ${card.Name}" title="Adicionar uma cópia">
                                     <i class="fa-solid fa-plus"></i>
                                 </button>
@@ -1309,10 +1385,10 @@
                     const isSpell = card.Type >= 20;
                     const disabledClass = availQty <= 0 ? 'opacity-45 cursor-not-allowed' : 'hover:border-blue-500/50 cursor-pointer';
                     return `
-                        <div onclick="addCardToEditingDeck(${id})"
+                        <div onclick="${deckEditDraft ? `addCardToEditingDeck(${id})` : ''}"
                             data-card-id="${id}"
                             data-qty="${ownedQty}"
-                            class="chest-card-row flex items-center justify-between gap-2 bg-obsidian-950/85 border border-slate-800/90 rounded-xl px-3 py-2 text-xs transition ${disabledClass}">
+                            class="chest-card-row flex items-center justify-between gap-2 bg-obsidian-950/85 border border-slate-800/90 rounded-xl px-3 py-2 text-xs transition ${disabledClass} ${deckEditDraft ? '' : 'opacity-90'}">
                             <button type="button" class="chest-card-art chest-card-art-button shrink-0 overflow-hidden rounded bg-obsidian-900 border border-slate-700 cursor-zoom-in"
                                 onclick="event.stopPropagation(); openCardInfoModal(${id})" title="Ver detalhes de ${card.Name}" aria-label="Ver detalhes de ${card.Name}">
                                 <img src="${getPrimaryCardImage(card)}" alt="${card.Name}" loading="lazy" data-fallback-step="0"
@@ -1332,7 +1408,7 @@
                                 </div>
                             </div>
 
-                            <div class="chest-card-actions shrink-0">
+                            <div class="chest-card-actions shrink-0 ${deckEditDraft ? '' : 'hidden'}">
                                 <button type="button" onclick="event.stopPropagation(); removeOneCopyFromDeck(${id});" title="Remover uma cópia do deck"
                                     class="chest-action-btn chest-action-remove" ${inDeckQty <= 0 ? 'disabled style="opacity:.3;cursor:not-allowed"' : ''}><i class="fa-solid fa-minus"></i></button>
                                 <button type="button" onclick="event.stopPropagation(); addCardToEditingDeck(${id});" title="Adicionar ao deck"
