@@ -100,23 +100,23 @@
 
         /* Banlist compacta para leitura em celulares */
         @media (max-width: 640px) {
-            main { padding: 0.75rem !important; gap: 0.85rem !important; }
+            main { padding: 0.65rem !important; gap: 0.65rem !important; }
             header { padding: 0.55rem 0.7rem !important; }
             header h2 { font-size: 0.78rem !important; line-height: 1.2; }
             header p { font-size: 9px !important; }
             #sidebar { width: min(82vw, 260px); }
             main > section { border-radius: 0.85rem !important; }
-            main .relic-card { padding: 0.65rem !important; }
+            main .relic-card { padding: 0.55rem !important; }
             main section.grid { gap: 0.45rem !important; }
-            main section.grid button { min-height: 74px; }
+            main section.grid button { min-height: 62px; }
             main section.grid button strong { font-size: 1.15rem !important; }
             main section.grid button span { font-size: 9px !important; }
             #banlist-search { font-size: 11px !important; padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
-            #banlist-sections { gap: 0.85rem !important; }
+            #banlist-sections { gap: 0.65rem !important; }
             #banlist-sections article { gap: 0.55rem !important; padding: 0.55rem !important; border-radius: 0.75rem !important; }
             #banlist-sections article > div:first-child { width: 2.8rem !important; height: 4rem !important; }
             #banlist-sections h4 { font-size: 0.72rem !important; }
-            #banlist-sections p { font-size: 9px !important; line-height: 1.25 !important; }
+            #banlist-sections p { font-size: 9px !important; line-height: 1.2 !important; }
             #banlist-sections .font-mono { font-size: 9px !important; }
             #banlist-sections .grid { gap: 0.45rem !important; }
             #tab-ALL, #tab-BANNED, #tab-LIMITED_1, #tab-SEMI_LIMITED, #tab-WATCHLIST { padding: 0.35rem 0.55rem !important; font-size: 9px !important; }
@@ -263,7 +263,7 @@
                         <span>BANLIST OFICIAL DO SERVIDOR</span>
                     </h2>
                     <p id="banlist-subtitle" class="text-[11px] text-slate-400">
-                        Regras de restrição por cópia para Decks, Ranqueada e Torneios
+                        Restrições válidas somente em partidas online.
                     </p>
                 </div>
             </div>
@@ -286,7 +286,15 @@
             </div>
         </header>
 
-        <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-6">
+        <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-4">
+
+            <!-- AVISO DE APLICAÇÃO DA BANLIST -->
+            <div class="rounded-xl border border-sky-500/25 bg-sky-950/25 px-3 py-2.5 flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-info text-sky-300 mt-0.5 text-sm"></i>
+                <p class="text-[11px] sm:text-xs leading-relaxed text-slate-200">
+                    <strong class="text-sky-200">Atenção:</strong> esta Banlist vale apenas para o <strong>PvP online e torneios</strong>. No <strong>Free Duel, todas as cartas e quantidades estão liberadas</strong>.
+                </p>
+            </div>
 
             <!-- RESUMO RÁPIDO POR STATUS -->
             <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2 sm:gap-3">
@@ -340,18 +348,18 @@
                             </span>
                         </div>
                         <p id="banlist-notes-text" class="text-xs text-slate-300 mt-1.5">
-                            Cartas listadas aqui seguem o limite de cópias exibido em cada categoria ao montar seu Deck.
+                            Esta lista se aplica somente ao PvP online e aos torneios. No Free Duel, não há restrições.
                         </p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="setFormatScope('ALL')" id="scope-ALL"
                             class="px-3 py-1.5 rounded-xl bg-obsidian-800 border border-gold-500/40 text-xs font-semibold text-gold-300 transition">
-                            Todos os Modos
+                            Online (todos)
                         </button>
                         <button onclick="setFormatScope('RANKED')" id="scope-RANKED"
                             class="px-3 py-1.5 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-xs font-medium text-slate-300 transition">
-                            Ranqueada / Geral
+                            Ranqueada
                         </button>
                         <button onclick="setFormatScope('TOURNAMENTS')" id="scope-TOURNAMENTS"
                             class="px-3 py-1.5 rounded-xl bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-xs font-medium text-slate-300 transition">
@@ -431,7 +439,7 @@
         const BANLIST_CONFIG = {
             versionLabel: 'Temporada Atual',
             updatedAt: '--/--/----',
-            notes: 'Regras compartilhadas com a montagem do Deck.',
+            notes: 'Restrições exclusivas do PvP online e dos torneios. Free Duel permanece totalmente liberado.',
             entries: []
         };
 
@@ -471,7 +479,7 @@
         };
 
         const SCOPE_LABELS = {
-            ALL: 'Ranqueada e Torneios',
+            ALL: 'PvP online e torneios',
             RANKED: 'Ranqueada / Geral',
             TOURNAMENTS: 'Torneios'
         };
