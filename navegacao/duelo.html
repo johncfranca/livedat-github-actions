@@ -2184,16 +2184,17 @@
           }
         }
 
-        // Materiais resolvem primeiro; a carta sobrevivente é revelada e desce ao campo por último.
-        const survivorStart = outcome.survivorEntry?.card
-          ? sourcePoints.get(outcome.survivorEntry.card)
-          : null;
-        const revealStart = survivorStart || {
-          x: targetCenter.x,
-          y: Math.max(70, targetCenter.y - 105)
-        };
-        await esperar(420);
-        await animarCartaParaCampoFm(finalCard, zone, revealStart);
+        // Se a última etapa foi uma fusão, animarFusaoFm já revelou o resultado
+        // diretamente na zona escolhida: não repetir a entrada da mesma carta.
+        // Só há uma entrada adicional quando uma carta física sobreviveu a um descarte.
+        const lastStep = outcome.steps[outcome.steps.length - 1];
+        if (lastStep?.kind === "discard" && !outcome.survivorGenerated) {
+          const survivorStart = outcome.survivorEntry?.card
+            ? sourcePoints.get(outcome.survivorEntry.card)
+            : null;
+          await esperar(180);
+          await animarCartaParaCampoFm(finalCard, zone, survivorStart || getDefaultHandCenter());
+        }
       };
 
       enfileirarAnimacaoFm("sequência de fusão", animateSequence)
