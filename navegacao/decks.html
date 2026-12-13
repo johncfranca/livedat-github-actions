@@ -1274,6 +1274,9 @@
                     ${d.name} (${d.cards.length}/40) ${isActive ? '★ ATIVO' : ''}
                 </option>`;
             }).join('');
+            if (deckEditIsNew && deckEditDraft) {
+                selector.insertAdjacentHTML('beforeend', `<option value="${deckEditDraft.id}" selected>${deckEditDraft.name} (rascunho)</option>`);
+            }
 
             document.getElementById('deck-name-input').value = deck.name;
             setDeckEditUI(!!deckEditDraft);
