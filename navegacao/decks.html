@@ -1129,13 +1129,6 @@
                 showFeedback('error', `Você precisa de exatamente 40 cartas para ativar este deck (atual: ${deck.cards.length}/40).`);
                 return;
             }
-            const violations = getDeckBanlistViolations(deck.cards, 'ALL');
-            if (violations.length) {
-                const details = violations.map(item => `#${item.id}: ${item.count}/${item.limit}`).join(', ');
-                showFeedback('error', `Este deck excede a Banlist: ${details}. Ajuste as cópias antes de ativar.`);
-                return;
-            }
-
             const inputName = document.getElementById('deck-name-input').value.trim();
             if (inputName) deck.name = inputName;
 
@@ -1194,13 +1187,6 @@
             const ownedQty = accountData.chest[cardId] || 0;
             const inDeckQty = deck.cards.filter(id => id === cardId).length;
 
-            const banLimit = getDeckCardLimit(cardId, 'ALL');
-            if (inDeckQty >= banLimit) {
-                showFeedback('error', banLimit === 0
-                    ? 'Esta carta está proibida para uso no deck.'
-                    : `A Banlist permite no máximo ${banLimit} cópia(s) desta carta no deck.`);
-                return;
-            }
             if (inDeckQty >= ownedQty) {
                 showFeedback('error', 'Você não possui mais cópias disponíveis desta carta no seu Baú.');
                 return;
