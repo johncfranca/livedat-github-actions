@@ -1712,6 +1712,29 @@
       el.fmFxLayer?.querySelectorAll(".fm-carta").forEach((n) => n.remove());
     }
 
+    // Aguarda a transição CSS real. O timeout é apenas uma proteção para
+    // navegadores que não disparem transitionend (aba oculta/redução de movimento).
+    function aguardarTransicaoFm(node, propertyName, fallbackMs = 900) {
+      if (!node) return Promise.resolve();
+      return new Promise((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          node.removeEventListener("transitionend", onEnd);
+          node.removeEventListener("transitioncancel", onEnd);
+          resolve();
+        };
+        const onEnd = (event) => {
+          if (event.target === node && (!propertyName || event.propertyName === propertyName)) finish();
+        };
+        const timer = setTimeout(finish, fallbackMs);
+        node.addEventListener("transitionend", onEnd);
+        node.addEventListener("transitioncancel", onEnd);
+      });
+    }
+
     // Todas as sequências visuais passam por uma única fila. Isso impede
     // que fusão, descarte, equipamento e invocação disputem a mesma camada.
     let fmAnimationQueue = Promise.resolve();
@@ -1761,8 +1784,10 @@
       });
 
       await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      // 1. Materiais saem das posições reais na mão e se alinham na área de fusão.
       tocarSfx("fusionStep");
-      // Etapa 1: as cartas saem da mão e sobem para a área de fusão.
+      const entrada = nodes.map((node) => aguardarTransicaoFm(node, "left", 900));
       nodes.forEach((node, index) => {
         const spread = (index - (nodes.length - 1) / 2) * 24;
         node.style.transition = "left 720ms cubic-bezier(.22,.72,.2,1), top 720ms cubic-bezier(.22,.72,.2,1), transform 720ms ease, opacity 720ms ease";
@@ -1770,11 +1795,12 @@
         node.style.top = `${dest.y - 48}px`;
         node.style.transform = `translate(-50%, -50%) scale(.92) rotate(${index % 2 ? 5 : -5}deg)`;
       });
-      await esperar(760);
+      await Promise.all(entrada);
 
-      // Etapa 2: pausa curta e convergência gradual dos materiais.
-      await esperar(320);
+      // 2. Pequena pausa e convergência dos materiais até se fundirem.
+      await esperar(160);
       tocarSfx("fusionStep");
+      const convergencia = nodes.map((node) => aguardarTransicaoFm(node, "transform", 1250));
       nodes.forEach((node, index) => {
         node.style.transition = "left 1050ms cubic-bezier(.55,.05,.35,1), top 1050ms cubic-bezier(.55,.05,.35,1), transform 1050ms ease-in, opacity 1050ms ease-in";
         node.style.left = `${dest.x}px`;
@@ -1782,13 +1808,16 @@
         node.style.opacity = ".08";
         node.style.transform = `translate(-50%, -50%) scale(.18) rotate(${index % 2 ? 28 : -28}deg)`;
       });
-      await esperar(1080);
-
+      await Promise.all(convergencia);
       nodes.forEach((node) => node.remove());
-      tocarSfx("fusionFlash");
-      el.fmBrilho.classList.add("ativo");
-      await esperar(520);
 
+      // 3. Clarão só acontece depois que todos os materiais chegaram ao centro.
+      tocarSfx("fusionFlash");
+      const flash = aguardarTransicaoFm(el.fmBrilho, "transform", 650);
+      el.fmBrilho.classList.add("ativo");
+      await flash;
+
+      // 4. Revela o resultado e aguarda a carta terminar de aparecer.
       if (resultCard) {
         const nova = criarCartaFm(resultCard, dest.x, dest.y, "resultado");
         const stats = document.createElement("span");
@@ -1796,10 +1825,30 @@
         stats.style.cssText = "position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:94%;padding:2px;background:rgba(5,8,14,.92);border:1px solid rgba(255,230,150,.8);border-radius:3px;color:#fff;font-size:8px;line-height:1.2;white-space:nowrap;text-align:center;z-index:3;";
         nova.appendChild(stats);
         await new Promise((resolve) => requestAnimationFrame(resolve));
+        const reveal = aguardarTransicaoFm(nova, "transform", 750);
         nova.classList.add("revelada");
+        await reveal;
       }
 
-      await esperar(620);
+      await esperar(220);
+      limparCamadaFm();
+    }
+
+    async function animarDescarteIntermediarioFm(card, sourcePoint) {
+      if (!el.fmFxLayer || !card) {
+        await esperar(100);
+        return;
+      }
+      limparCamadaFm();
+      el.fmFxLayer.classList.add("ativo");
+      const point = sourcePoint || getDefaultHandCenter();
+      const node = criarCartaFm(card, point.x, point.y, "selecionada");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      node.style.transition = "transform 360ms ease-in, opacity 360ms ease-in";
+      const fade = aguardarTransicaoFm(node, "opacity", 550);
+      node.style.opacity = "0";
+      node.style.transform = "translate(-50%, -50%) scale(.16) rotate(18deg)";
+      await fade;
       limparCamadaFm();
     }
 
@@ -1819,19 +1868,21 @@
 
       tocarSfx("click");
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      // Pequena pausa para a carta destacar-se da mão antes de viajar.
-      node.style.transition = "left 180ms ease, top 180ms ease, transform 180ms ease";
-      node.style.transform = "translate(-50%, -50%) scale(1.08) rotate(-3deg)";
-      await esperar(220);
 
-      // Trajeto lento e contínuo até o cemitério; desaparece apenas ao chegar.
+      // Destaca a carta antes de iniciar o trajeto para o cemitério.
+      node.style.transition = "left 180ms ease, top 180ms ease, transform 180ms ease";
+      const destaque = aguardarTransicaoFm(node, "transform", 350);
+      node.style.transform = "translate(-50%, -50%) scale(1.08) rotate(-3deg)";
+      await destaque;
+
+      // A carta só desaparece depois de concluir o deslocamento até o GY.
       node.style.transition = "left 980ms cubic-bezier(.2,.68,.25,1), top 980ms cubic-bezier(.2,.68,.25,1), transform 980ms ease, opacity 260ms ease 720ms";
+      const trajeto = aguardarTransicaoFm(node, "left", 1150);
       node.style.left = `${target.x}px`;
       node.style.top = `${target.y}px`;
       node.style.transform = "translate(-50%, -50%) scale(.72) rotate(8deg)";
       node.style.opacity = ".12";
-
-      await esperar(1040);
+      await trajeto;
       limparCamadaFm();
     }
 
@@ -2116,13 +2167,18 @@
             sourcePoints.set(step.resultCard, targetCenter);
           } else {
             const discardStart = sourcePoints.get(step.discarded) || targetCenter;
+            const isGeneratedIntermediate = (outcome.generatedDiscardCards || []).includes(step.discarded);
             try {
-              await animarDescarteFm(step.discarded, discardStart);
+              if (isGeneratedIntermediate) {
+                // Resultado temporário de fusão não é uma carta física e não entra no GY.
+                await animarDescarteIntermediarioFm(step.discarded, discardStart);
+              } else {
+                await animarDescarteFm(step.discarded, discardStart);
+              }
             } catch (error) {
               console.error("Erro ao animar carta descartada na sequência:", error);
             } finally {
-              // Também contempla um resultado intermediário que foi descartado.
-              pushCardToPlayerGy(step.discarded);
+              if (!isGeneratedIntermediate) pushCardToPlayerGy(step.discarded);
               renderAll();
             }
           }
