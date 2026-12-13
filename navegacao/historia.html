@@ -6,7 +6,8 @@
     <title>YGO Rare Hunter — Modo História Completo (Forbidden Memories)</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../basededados/mestres.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Google Fonts: Cinzel, VT323 & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -945,27 +946,8 @@
         }
 
         async function loadMasterCards() {
-            let cardsArray = null;
-            try {
-                const resp = await fetch('../basededados/cartamestre.json');
-                if (resp.ok) cardsArray = await resp.json();
-            } catch (e) {}
-
-            if (!cardsArray) {
-                try {
-                    const db = await openCardsIDB();
-                    cardsArray = await new Promise((resolve) => {
-                        const tx = db.transaction('masterData', 'readonly');
-                        const req = tx.objectStore('masterData').get('cartamestre');
-                        req.onsuccess = () => resolve(req.result || null);
-                        req.onerror = () => resolve(null);
-                    });
-                } catch (e) {}
-            }
-
-            if (Array.isArray(cardsArray)) {
-                cardsArray.forEach(c => masterCardsMap.set(c.Id, c));
-            }
+            const data = await window.RareHunterMestres.load();
+            data.cards.forEach(c => masterCardsMap.set(Number(c.Id), c));
         }
 
         function getCardInfo(cardId) {
