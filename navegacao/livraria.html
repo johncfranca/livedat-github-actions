@@ -6,7 +6,8 @@
     <title>YGO Rare Hunter — Livraria de Cartas</title>
     
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../basededados/mestres.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -813,42 +814,17 @@
             location.reload();
         }
 
-        async function fetchMasterCardsFromNetwork() {
-            const pathParts = location.pathname.split('/').filter(Boolean);
-            const candidates = ['../basededados/cartamestre.json', '/basededados/cartamestre.json'];
-            if (pathParts.length > 1 && pathParts[1] === 'navegacao') {
-                candidates.push('/' + pathParts[0] + '/basededados/cartamestre.json');
-            }
-
-            for (const path of [...new Set(candidates)]) {
-                try {
-                    const response = await fetch(path, { cache: 'no-store' });
-                    if (!response.ok) continue;
-                    const data = await response.json();
-                    const cards = Array.isArray(data) ? data : data?.cards;
-                    if (Array.isArray(cards) && cards.length > 0) return data;
-                } catch (err) {}
-            }
-            return null;
-        }
-
         async function loadMasterJson() {
-            const networkData = await fetchMasterCardsFromNetwork();
-            if (networkData) {
-                await saveCardsToChromeCache(networkData);
-                processCardsDatabase(networkData);
-                return;
+            try {
+                const data = await window.RareHunterMestres.load();
+                processCardsDatabase(data.cards);
+                await saveCardsToChromeCache(data.cards);
+            } catch (error) {
+                document.getElementById('loading-spinner').classList.add('hidden');
+                document.getElementById('results-count').textContent = 'Não foi possível carregar os bancos mestres. Verifique a conexão e atualize a página.';
+                document.getElementById('fallback-loader').classList.remove('hidden');
+                console.error(error);
             }
-
-            const cachedData = await getCardsFromChromeCache();
-            if (cachedData) {
-                processCardsDatabase(cachedData);
-                return;
-            }
-
-            document.getElementById('loading-spinner').classList.add('hidden');
-            document.getElementById('results-count').textContent = 'Não foi possível carregar cartamestre.json. Verifique a conexão e atualize a página.';
-            document.getElementById('fallback-loader').classList.remove('hidden');
         }
 
         document.getElementById('manual-json-input').addEventListener('change', (e) => {
