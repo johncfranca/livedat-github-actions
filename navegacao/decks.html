@@ -1277,8 +1277,9 @@
                 totalOwnedSum += ownedQty;
 
                 const inDeckQty = deck.cards.filter(cId => Number(cId) === Number(id)).length;
-                const banLimit = getDeckCardLimit(id, 'ALL');
-                const availQty = Math.max(0, Math.min(ownedQty - inDeckQty, banLimit - inDeckQty));
+                // Baú e montagem de deck são livres no modo de testes/Free Duel.
+                // A Banlist deve ser aplicada somente no fluxo de entrada do PvP online.
+                const availQty = Math.max(0, ownedQty - inDeckQty);
 
                 if (searchQuery) {
                     const matchName = String(card.Name || '').toLowerCase().includes(searchQuery);
@@ -1287,7 +1288,7 @@
                 }
                 if (typeFilter !== 'all' && String(card.Type) !== typeFilter) return;
 
-                chestEntries.push({ id: Number(id), card, ownedQty, availQty, inDeckQty, banLimit });
+                chestEntries.push({ id: Number(id), card, ownedQty, availQty, inDeckQty });
             });
 
             document.getElementById('chest-total-count').textContent = totalOwnedSum;
@@ -1303,7 +1304,7 @@
             if (chestEntries.length === 0) {
                 chestContainer.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">Nenhuma carta encontrada no baú com esse filtro.</p>';
             } else {
-                chestContainer.innerHTML = chestEntries.map(({ id, card, ownedQty, availQty, inDeckQty, banLimit }) => {
+                chestContainer.innerHTML = chestEntries.map(({ id, card, ownedQty, availQty, inDeckQty }) => {
                     const isSpell = card.Type >= 20;
                     const disabledClass = availQty <= 0 ? 'opacity-45 cursor-not-allowed' : 'hover:border-blue-500/50 cursor-pointer';
                     return `
@@ -1385,11 +1386,22 @@
         document.getElementById('chest-sort').addEventListener('change', renderAll);
 
         (async function bootstrap() {
-            loadSession();
-            populateTypeSelect();
-            await loadMasterCards();
-            await initAccountDecksAndChest();
-            renderAll();
+            try {
+                loadSession();
+                populateTypeSelect();
+                await loadMasterCards();
+                await initAccountDecksAndChest();
+                renderAll();
+            } catch (error) {
+                console.error('[Rare Hunter] Falha ao carregar a aba Deck:', error);
+                const message = 'Não foi possível carregar o Deck. Atualize a página; se o problema continuar, abra o console para ver o erro.';
+                const chest = document.getElementById('chest-list');
+                const deck = document.getElementById('deck-list');
+                const count = document.getElementById('chest-total-count');
+                if (chest) chest.innerHTML = '<p class="text-xs text-red-400 text-center py-8">' + message + '</p>';
+                if (deck) deck.innerHTML = '<p class="text-xs text-red-400 text-center py-8">' + message + '</p>';
+                if (count) count.textContent = '—';
+            }
         })();
     </script>
 
