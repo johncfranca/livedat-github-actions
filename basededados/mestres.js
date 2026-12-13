@@ -13,7 +13,8 @@
         fusions: "fusoesmestre.json",
         rituals: "rituaismestre.json",
         effects: "efeitosmestre.json",
-        catalog: "atributosguardiansetipos.json"
+        catalog: "atributosguardiansetipos.json",
+        banlist: "banlistmestre.json"
       };
       const entries = await Promise.all(Object.entries(files).map(async ([key, file]) => {
         const response = await fetch(new URL(file, BASE_URL), { cache: "no-store" });
