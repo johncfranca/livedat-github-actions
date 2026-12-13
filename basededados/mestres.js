@@ -58,14 +58,23 @@
     return pending;
   }
 
+  function normalizeCardText(value) {
+    return String(value ?? "")
+      .replace(/\\\\r\\\\n/g, "\\n")
+      .replace(/\\\\n/g, "\\n")
+      .replace(/\\\\r/g, "\\n")
+      .replace(/\\r\\n?/g, "\\n")
+      .trim();
+  }
+
   function getCardDescriptionInfo(card) {
     const id = Number(card?.Id ?? card?.id ?? card?.CardId ?? card?.card_id);
     const effectEntry = Number.isFinite(id) ? (cached?.effects?.[String(id)] ?? cached?.effects?.[id]) : null;
-    const override = typeof effectEntry?.descriptionOverride === "string" ? effectEntry.descriptionOverride.trim() : "";
+    const override = normalizeCardText(effectEntry?.descriptionOverride);
     if (override) return { label: "EFEITO:", text: override };
     return {
       label: "DESCRIÇÃO:",
-      text: String(card?.DescriptionPt ?? card?.Descricao ?? card?.Description ?? card?.description ?? "Sem descrição cadastrada.").trim()
+      text: normalizeCardText(card?.DescriptionPt ?? card?.Descricao ?? card?.Description ?? card?.description ?? "Sem descrição cadastrada.")
     };
   }
 
