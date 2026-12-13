@@ -837,6 +837,19 @@
     .slot.pile-slot .pile-sub { z-index: 3; }
 
     @media (max-width: 900px) {
+      body { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+      .left-controls {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
+        display: flex; flex-direction: row; flex-wrap: nowrap;
+        justify-content: center; align-items: center; gap: 7px; margin: 0;
+        padding: 7px 9px calc(7px + env(safe-area-inset-bottom, 0px));
+        background: rgba(5, 9, 16, .96);
+        border-top: 1px solid rgba(226, 185, 76, .32);
+        box-shadow: 0 -5px 18px rgba(0,0,0,.42);
+      }
+      .left-controls .icon-btn { flex: 0 0 34px; width: 34px; height: 34px; }
+      .left-controls .action-btn { flex: 1 1 auto; min-width: 0; max-width: 116px; height: 34px; padding: 0 6px; font-size: .58rem; }
+      .hand-bar { padding-bottom: 12px; }
       /* No mobile, os dois duelistas ficam juntos em uma única faixa. */
       body {
         display: grid;
@@ -858,18 +871,9 @@
       .phase-top { font-size: 0.72rem; }
       .phase-sub { margin-top: 2px; }
       .duel-log-box { margin-top: 4px; padding-top: 4px; }
-      .left-controls {
-        grid-column: 1 / -1;
-        order: 2;
-        display: flex;
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: center;
-        margin: 0;
-        gap: 5px;
-      }
-      .icon-btn { width: 36px; height: 36px; }
-      .action-btn { min-width: 90px; height: 36px; padding: 0 8px; }
+      .left-controls { grid-column: auto; order: initial; }
+      .icon-btn { width: 34px; height: 34px; }
+      .action-btn { min-width: 0; height: 34px; padding: 0 6px; }
       #playerProfileCard, #enemyProfileCard {
         order: 3;
         width: 100%;
@@ -1150,15 +1154,8 @@
       10: { name: "Plutão", icon: "♇" }
     };
 
-    let ATTRIBUTE_NAMES = {
-      1: "LUZ",
-      2: "TREVAS",
-      3: "TERRA",
-      4: "ÁGUA",
-      5: "FOGO",
-      6: "VENTO",
-      7: "DIVINO"
-    };
+    let ATTRIBUTE_NAMES = {};
+    let TYPE_NAMES = {};
 
     const DROP_COUNT_PER_WIN = 1;
 
@@ -2423,7 +2420,15 @@
       } else {
         const idNum = parseNum(getCardId(cardOrId));
         if (idNum !== null && ui.byIdMap.has(idNum)) {
-          resolved = { ...ui.byIdMap.get(idNum), ...cardOrId };
+          const masterCard = ui.byIdMap.get(idNum);
+          resolved = {
+            ...masterCard, ...cardOrId,
+            Type: masterCard.Type ?? cardOrId.Type,
+            Attribute: masterCard.Attribute ?? cardOrId.Attribute,
+            GuardianStarA: masterCard.GuardianStarA ?? cardOrId.GuardianStarA,
+            GuardianStarB: masterCard.GuardianStarB ?? cardOrId.GuardianStarB,
+            CardCode: masterCard.CardCode ?? cardOrId.CardCode
+          };
         }
       }
 
@@ -2438,7 +2443,9 @@
       const kind = readKind(n);
       const isMonster = kind === "MONSTER";
       const attrNum = parseNum(n.Attribute ?? n.attribute);
-      const attrLabel = String(n.AttributeName || ATTRIBUTE_NAMES[attrNum] || (isMonster ? "TREVAS" : "")).toUpperCase();
+      const attrLabel = String(ATTRIBUTE_NAMES[String(attrNum)] || n.AttributeName || "").toUpperCase();
+      const typeNum = parseNum(n.Type ?? n.type);
+      const typeLabel = String(TYPE_NAMES[String(typeNum)] || n.Race || n.MonsterType || n.SubType || "").toUpperCase();
       const kindLabel = ({
         MONSTER: "MONSTRO",
         MAGIC: "MÁGICA",
@@ -2446,7 +2453,6 @@
         RITUAL: "RITUAL",
         EQUIP: "EQUIPAMENTO"
       })[kind] || "CARTA";
-      const subtypeLabel = String(n.Race || n.MonsterType || n.SubType || (isMonster ? "GUERREIRO" : kindLabel)).toUpperCase();
       const rarityLabel = String(n.Rarity || n.rarity || "SECRETA").toUpperCase();
 
       const tags = [
@@ -2456,7 +2462,7 @@
         const attrClass = attrLabel === "TREVAS" ? "attr-dark" : attrLabel === "LUZ" ? "attr-light" : "";
         tags.push(`<span class="cim-tag ${attrClass}">${attrLabel}</span>`);
       }
-      if (subtypeLabel) tags.push(`<span class="cim-tag">${subtypeLabel}</span>`);
+      if (typeLabel) tags.push(`<span class="cim-tag">${typeLabel}</span>`);
       tags.push(`<span class="cim-tag rarity">${rarityLabel}</span>`);
       el.cimTags.innerHTML = tags.join("");
 
@@ -3247,6 +3253,7 @@
         const masters = await window.RareHunterMestres.load();
         GUARDIAN_STAR_INFO = masters.catalog.guardianStars;
         ATTRIBUTE_NAMES = masters.catalog.attributes;
+        TYPE_NAMES = masters.catalog.types || {};
         engine.setCatalog?.(masters.catalog);
         ui.cardEffects = masters.effects || {};
         engine.setCardEffects?.(ui.cardEffects);
