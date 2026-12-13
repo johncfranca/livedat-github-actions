@@ -1956,7 +1956,69 @@
 
       await esperar(40);
       monsterNode.classList.add("revelada");
-      await esperar(650);
+      await esperar(420);
+
+      // O equipamento é consumido: depois de aplicar o bônus, segue visualmente
+      // para o Cemitério em vez de permanecer no campo.
+      const gyTarget = getCenter(el.playerGySlot) || { x: innerWidth * 0.15, y: innerHeight * 0.5 };
+      equipNode.style.transition = "left 520ms cubic-bezier(.2,.68,.25,1), top 520ms cubic-bezier(.2,.68,.25,1), transform 520ms ease, opacity 360ms ease";
+      const equipTravel = aguardarTransicaoFm(equipNode, "left", 720);
+      equipNode.style.left = gyTarget.x + "px";
+      equipNode.style.top = gyTarget.y + "px";
+      equipNode.style.transform = "translate(-50%, -50%) scale(.38) rotate(16deg)";
+      equipNode.style.opacity = ".08";
+      await equipTravel;
+      await esperar(160);
+      limparCamadaFm();
+    }
+
+    async function animarEquipamentoFalhaFm(equipCard, targetZone) {
+      if (!el.fmFxLayer || !equipCard) {
+        tocarSfx("click");
+        await esperar(180);
+        return;
+      }
+
+      limparCamadaFm();
+      el.fmFxLayer.classList.add("ativo");
+      const handRect = el.handBar?.getBoundingClientRect();
+      const start = handRect
+        ? { x: handRect.left + handRect.width * 0.5, y: handRect.top + handRect.height * 0.5 }
+        : getDefaultHandCenter();
+      const target = getCenter(getSlotByZone(targetZone)) || { x: innerWidth * 0.5, y: innerHeight * 0.45 };
+      const gyTarget = getCenter(el.playerGySlot) || { x: innerWidth * 0.15, y: innerHeight * 0.5 };
+      const node = criarCartaFm(equipCard, start.x, start.y, "selecionada");
+
+      tocarSfx("click");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      // A carta tenta alcançar o monstro, mas a incompatibilidade a repele.
+      node.style.transition = "left 340ms ease, top 340ms ease, transform 340ms ease, filter 340ms ease";
+      const approach = aguardarTransicaoFm(node, "left", 500);
+      node.style.left = target.x + "px";
+      node.style.top = target.y + "px";
+      node.style.transform = "translate(-50%, -50%) scale(.82)";
+      await approach;
+
+      node.style.transition = "transform 220ms ease, filter 220ms ease";
+      node.style.filter = "brightness(1.65) sepia(1) saturate(5) hue-rotate(315deg) drop-shadow(0 0 13px rgba(255,55,55,.95))";
+      node.style.transform = "translate(-50%, -50%) scale(.92) rotate(13deg)";
+      if (el.fmBrilho) {
+        el.fmBrilho.style.left = target.x + "px";
+        el.fmBrilho.style.top = target.y + "px";
+        el.fmBrilho.classList.add("ativo");
+        el.fmBrilho.style.filter = "hue-rotate(125deg)";
+      }
+      await esperar(260);
+
+      node.style.transition = "left 560ms cubic-bezier(.2,.68,.25,1), top 560ms cubic-bezier(.2,.68,.25,1), transform 560ms ease, opacity 420ms ease";
+      const reject = aguardarTransicaoFm(node, "left", 760);
+      node.style.left = gyTarget.x + "px";
+      node.style.top = gyTarget.y + "px";
+      node.style.transform = "translate(-50%, -50%) scale(.4) rotate(-18deg)";
+      node.style.opacity = ".08";
+      await reject;
+      await esperar(120);
       limparCamadaFm();
     }
     function getFusionIndices() {
@@ -2263,7 +2325,7 @@
           };
         } else if (feedback.kind === "equip-fail") {
           animationTask = async () => {
-            try { await animarDescarteFm(feedback.equipCard || cardBeforePlacement); }
+            try { await animarEquipamentoFalhaFm(feedback.equipCard || cardBeforePlacement, feedback.targetZone || zone); }
             finally { commitStagedGy(); }
           };
         } else if (feedback.kind === "field-fusion") {
