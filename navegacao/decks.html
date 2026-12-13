@@ -6,7 +6,8 @@
     <title>YGO Rare Hunter — Decks & Baú</title>
     
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../basededados/mestres.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -917,56 +918,13 @@
         }
 
         async function loadMasterCards() {
-            let cardsArray = null;
-            const pathParts = location.pathname.split('/').filter(Boolean);
-            const candidates = ['../basededados/cartamestre.json', '/basededados/cartamestre.json'];
-            if (pathParts.length > 1 && pathParts[1] === 'navegacao') {
-                candidates.push('/' + pathParts[0] + '/basededados/cartamestre.json');
-            }
-
-            for (const path of [...new Set(candidates)]) {
-                try {
-                    const resp = await fetch(path, { cache: 'no-store' });
-                    if (!resp.ok) continue;
-                    const data = await resp.json();
-                    const parsed = Array.isArray(data) ? data : data?.cards;
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        cardsArray = parsed;
-                        break;
-                    }
-                } catch (e) {}
-            }
-
-            if (!cardsArray) {
-                try {
-                    const db = await openCardsIDB();
-                    cardsArray = await new Promise((resolve) => {
-                        const tx = db.transaction('masterData', 'readonly');
-                        const req = tx.objectStore('masterData').get('cartamestre');
-                        req.onsuccess = () => resolve(req.result || null);
-                        req.onerror = () => resolve(null);
-                    });
-                    if (!Array.isArray(cardsArray) && Array.isArray(cardsArray?.cards)) {
-                        cardsArray = cardsArray.cards;
-                    }
-                } catch (e) {}
-            }
-
-            if (Array.isArray(cardsArray)) {
-                cardsArray.forEach(c => {
-                    const id = Number(c.Id);
-                    if (!Number.isFinite(id) || id <= 0) return;
-                    masterCardsMap.set(id, {
-                        ...c,
-                        Id: id,
-                        TypeLabel: CARD_TYPES[c.Type] || 'Outro'
-                    });
-                });
-            }
-
-            if (masterCardsMap.size === 0) {
-                throw new Error('O banco mestre não foi carregado. Confira o caminho de cartamestre.json.');
-            }
+            const data = await window.RareHunterMestres.load();
+            data.cards.forEach(c => {
+                const id = Number(c.Id);
+                if (!Number.isFinite(id) || id <= 0) return;
+                masterCardsMap.set(id, { ...c, Id: id, TypeLabel: CARD_TYPES[c.Type] || 'Outro' });
+            });
+            if (masterCardsMap.size === 0) throw new Error('O banco mestre não foi carregado.');
         }
 
         async function fetchStarterIds() {
