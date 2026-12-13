@@ -832,9 +832,10 @@
                 gsRow.style.display = 'none';
             }
 
-            document.getElementById('cim-desc').textContent = window.RareHunterMestres?.getCardDescription
-                ? window.RareHunterMestres.getCardDescription(card)
-                : (card.DescriptionPt || card.Descricao || card.Description || 'Sem descrição cadastrada.');
+            const cardText = window.RareHunterMestres?.getCardDescriptionInfo
+                ? window.RareHunterMestres.getCardDescriptionInfo(card)
+                : { label: 'DESCRIÇÃO:', text: card.DescriptionPt || card.Descricao || card.Description || 'Sem descrição cadastrada.' };
+            document.getElementById('cim-desc').textContent = cardText.label + '\\n' + cardText.text;
 
             const atkDefEl = document.getElementById('cim-atkdef');
             if (!isSpellOrTrap) {
