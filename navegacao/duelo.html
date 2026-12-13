@@ -1113,7 +1113,8 @@
     </div>
   </div>
 
-  <script src="../../basededados/engine.js"></script>
+  <script src="../basededados/mestres.js"></script>
+<script src="../../basededados/engine.js"></script>
   <script src="../basededados/engine.js"></script>
   <script src="./basededados/engine.js"></script>
   <script src="../../basededados/audio.js"></script>
@@ -1125,11 +1126,6 @@
       "../basededados/cartamestre.json",
       "../../basededados/cartamestre.json",
       "./basededados/cartamestre.json"
-    ];
-    const EFFECTS_CANDIDATES = [
-      "../basededados/effects.json",
-      "../../basededados/effects.json",
-      "./basededados/effects.json"
     ];
     const IMG_DIRS = [
       "../imagens/cartas",
@@ -3169,40 +3165,23 @@
     mobileDuelLayout.addEventListener("change", syncDuelistProfilesLayout);
 
     async function bootDb() {
-      for (const path of EFFECTS_CANDIDATES) {
-        try {
-          const effectsResponse = await fetch(path, { cache: "no-store" });
-          if (!effectsResponse.ok) continue;
-          const effectsJson = await effectsResponse.json();
-          if (effectsJson && typeof effectsJson === "object" && !Array.isArray(effectsJson)) {
-            ui.cardEffects = effectsJson;
-            engine.setCardEffects?.(effectsJson);
-            break;
-          }
-        } catch {}
-      }
-
-      applyProfiles();
-      applyDeck([], false);
-      ui.displayedPlayerLp = state.playerLp;
-      ui.displayedEnemyLp = state.enemyLp;
-      renderAll();
-
-      for (const path of DB_CANDIDATES) {
-        try {
-          const res = await fetch(path, { cache: "no-store" });
-          if (!res.ok) continue;
-          const json = await res.json();
-          const list = Array.isArray(json) ? json : json?.cards || json?.cartas || [];
-          if (list.length) {
-            ui.loadedDbPath = path;
-            applyDeck(list, true);
-            ui.displayedPlayerLp = state.playerLp;
-            ui.displayedEnemyLp = state.enemyLp;
-            renderAll();
-            break;
-          }
-        } catch {}
+      try {
+        const masters = await window.RareHunterMestres.load();
+        ui.cardEffects = masters.effects || {};
+        engine.setCardEffects?.(ui.cardEffects);
+        applyProfiles();
+        applyDeck([], false);
+        ui.displayedPlayerLp = state.playerLp;
+        ui.displayedEnemyLp = state.enemyLp;
+        renderAll();
+        ui.loadedDbPath = "basededados/cartamestre.json + bancos mestres";
+        applyDeck(masters.cards, true);
+        ui.displayedPlayerLp = state.playerLp;
+        ui.displayedEnemyLp = state.enemyLp;
+        renderAll();
+      } catch (error) {
+        console.error("Falha ao carregar bancos mestres:", error);
+        alert("Não foi possível carregar os bancos mestres do Rare Hunter. Atualize a página ou verifique a conexão.");
       }
     }
 
