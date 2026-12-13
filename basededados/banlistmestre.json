@@ -1,0 +1,56 @@
+{
+  "versionLabel": "Temporada Atual • v1.1",
+  "updatedAt": "13/12/2026",
+  "notes": "Regras dedicadas à restrição de cópias nas partidas do servidor. Confira os limites antes de montar ou ativar seu Deck.",
+  "entries": [
+    {
+      "cardId": 722,
+      "status": "BANNED",
+      "maxCopies": 0,
+      "scope": "ALL",
+      "reason": "Presença de campo excessiva e difícil remoção nos turnos iniciais."
+    },
+    {
+      "cardId": 337,
+      "status": "LIMITED_1",
+      "maxCopies": 1,
+      "scope": "ALL",
+      "reason": "Poder ofensivo elevado; limitada a 1 cópia para evitar pressão imediata em duplicata."
+    },
+    {
+      "cardId": 348,
+      "status": "LIMITED_1",
+      "maxCopies": 1,
+      "scope": "RANKED",
+      "reason": "Peça-chave de combos e fusões; restrita a 1 cópia para maior variedade de Decks."
+    },
+    {
+      "cardId": 661,
+      "status": "SEMI_LIMITED",
+      "maxCopies": 2,
+      "scope": "ALL",
+      "reason": "Alto impacto em rotações ofensivas; semilimitada a 2 cópias por Deck."
+    },
+    {
+      "cardId": 686,
+      "status": "SEMI_LIMITED",
+      "maxCopies": 2,
+      "scope": "ALL",
+      "reason": "Força bruta consistente por fusão; semilimitada a 2 cópias por Deck."
+    },
+    {
+      "cardId": 657,
+      "status": "SEMI_LIMITED",
+      "maxCopies": 2,
+      "scope": "ALL",
+      "reason": "Versatilidade em campo; semilimitada a 2 cópias por Deck."
+    },
+    {
+      "cardId": 380,
+      "status": "WATCHLIST",
+      "maxCopies": 3,
+      "scope": "TOURNAMENTS",
+      "reason": "Monitorada em torneios por frequência de uso em estratégias específicas."
+    }
+  ]
+}
