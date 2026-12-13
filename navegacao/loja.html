@@ -6,7 +6,8 @@
     <title>YGO Rare Hunter — Loja de Star Chips</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../basededados/mestres.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -660,7 +661,7 @@
         const STORAGE_SESSION_KEY = 'ygo_rh_active_session';
         const STORAGE_ACCOUNT_DATA_PREFIX = 'ygo_rh_account_data_';
 
-        const CARD_TYPES = {
+        let CARD_TYPES = {
             0: 'Dragon', 1: 'Spellcaster', 2: 'Zombie', 3: 'Warrior',
             4: 'Beast-Warrior', 5: 'Beast', 6: 'Winged Beast', 7: 'Fiend',
             8: 'Fairy', 9: 'Insect', 10: 'Dinosaur', 11: 'Reptile',
@@ -669,12 +670,12 @@
             20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip'
         };
 
-        const CARD_ATTRIBUTES = {
+        let CARD_ATTRIBUTES = {
             0: 'LUZ', 1: 'TREVAS', 2: 'TERRA', 3: 'ÁGUA',
             4: 'FOGO', 5: 'VENTO', 6: 'DIVINO', 7: 'MAGIA/ARMADILHA'
         };
 
-        const GUARDIAN_STARS = {
+        let GUARDIAN_STARS = {
             0: { name: 'Nenhum', icon: '✦' },
             1: { name: 'Marte', icon: '♂' },
             2: { name: 'Júpiter', icon: '♃' },
@@ -877,56 +878,20 @@
         }
 
         async function loadMasterCards() {
-            let cardsArray = null;
-            const pathParts = location.pathname.split('/').filter(Boolean);
-            const candidates = ['../basededados/cartamestre.json', '/basededados/cartamestre.json'];
-            if (pathParts.length > 1 && pathParts[1] === 'navegacao') {
-                candidates.push('/' + pathParts[0] + '/basededados/cartamestre.json');
-            }
-
-            for (const path of [...new Set(candidates)]) {
-                try {
-                    const resp = await fetch(path, { cache: 'no-store' });
-                    if (!resp.ok) continue;
-                    const data = await resp.json();
-                    const parsed = Array.isArray(data) ? data : data?.cards;
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        cardsArray = parsed;
-                        break;
-                    }
-                } catch (e) {}
-            }
-
-            if (!cardsArray) {
-                try {
-                    const db = await openCardsIDB();
-                    cardsArray = await new Promise((resolve) => {
-                        const tx = db.transaction('masterData', 'readonly');
-                        const req = tx.objectStore('masterData').get('cartamestre');
-                        req.onsuccess = () => resolve(req.result || null);
-                        req.onerror = () => resolve(null);
-                    });
-                    if (!Array.isArray(cardsArray) && Array.isArray(cardsArray?.cards)) {
-                        cardsArray = cardsArray.cards;
-                    }
-                } catch (e) {}
-            }
-
-            if (Array.isArray(cardsArray)) {
-                cardsArray.forEach(c => {
-                    const id = Number(c.Id);
-                    if (!Number.isFinite(id) || id <= 0) return;
-                    masterCardsMap.set(id, c);
-                    if (c.CardCode && Number(c.CardCode) > 0) {
-                        passwordCodeMap.set(String(c.CardCode).padStart(8, '0'), c);
-                        passwordCodeMap.set(String(Number(c.CardCode)), c);
-                    }
-                });
-            }
-
-            if (masterCardsMap.size === 0) {
-                throw new Error('O banco mestre não foi carregado. Confira o caminho de cartamestre.json.');
-            }
+            const data = await window.RareHunterMestres.load();
+            CARD_TYPES = data.catalog.types;
+            CARD_ATTRIBUTES = data.catalog.attributes;
+            GUARDIAN_STARS = data.catalog.guardianStars;
+            data.cards.forEach(c => {
+                const id = Number(c.Id);
+                if (!Number.isFinite(id) || id <= 0) return;
+                masterCardsMap.set(id, c);
+                if (c.CardCode && Number(c.CardCode) > 0) {
+                    passwordCodeMap.set(String(c.CardCode).padStart(8, '0'), c);
+                    passwordCodeMap.set(String(Number(c.CardCode)), c);
+                }
+            });
+            if (masterCardsMap.size === 0) throw new Error('O banco mestre não foi carregado.');
         }
 
         function getCardInfo(cardId) {
@@ -1080,7 +1045,9 @@
                 gsRow.style.display = 'none';
             }
 
-            document.getElementById('cim-desc').textContent = card.Description || 'Sem descrição cadastrada.';
+            document.getElementById('cim-desc').textContent = window.RareHunterMestres?.getCardDescription
+                ? window.RareHunterMestres.getCardDescription(card)
+                : (card.DescriptionPt || card.Descricao || card.Description || 'Sem descrição cadastrada.');
 
             const atkDefEl = document.getElementById('cim-atkdef');
             if (!isSpellOrTrap) {

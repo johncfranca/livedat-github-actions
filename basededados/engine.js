@@ -17,7 +17,7 @@
   const PLAYER_ST_ZONES = ["player-st-1", "player-st-2", "player-st-3", "player-st-4", "player-st-5"];
   const ENEMY_MON_ZONES = ["enemy-m-1", "enemy-m-2", "enemy-m-3", "enemy-m-4", "enemy-m-5"];
 
-  const NUMERIC_TYPE_MAP = {
+  let NUMERIC_TYPE_MAP = {
     0: "Dragon",
     1: "Spellcaster",
     2: "Zombie",
@@ -42,7 +42,7 @@
     21: "Trap"
   };
 
-  const NUMERIC_ATTRIBUTE_MAP = {
+  let NUMERIC_ATTRIBUTE_MAP = {
     0: "None",
     1: "Earth",
     2: "Wind",
@@ -923,6 +923,11 @@
   }
 
   let cardEffects = {};
+
+  function setCatalog(catalog = {}) {
+    if (catalog.types && typeof catalog.types === "object") NUMERIC_TYPE_MAP = catalog.types;
+    if (catalog.attributes && typeof catalog.attributes === "object") NUMERIC_ATTRIBUTE_MAP = catalog.attributes;
+  }
 
   function setCardEffects(effectData = {}) {
     cardEffects = effectData && typeof effectData === "object" ? effectData : {};

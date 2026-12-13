@@ -1113,7 +1113,8 @@
     </div>
   </div>
 
-  <script src="../../basededados/engine.js"></script>
+  <script src="../basededados/mestres.js"></script>
+<script src="../../basededados/engine.js"></script>
   <script src="../basededados/engine.js"></script>
   <script src="./basededados/engine.js"></script>
   <script src="../../basededados/audio.js"></script>
@@ -1121,16 +1122,6 @@
   <script src="./basededados/audio.js"></script>
 
   <script>
-    const DB_CANDIDATES = [
-      "../basededados/cartamestre.json",
-      "../../basededados/cartamestre.json",
-      "./basededados/cartamestre.json"
-    ];
-    const EFFECTS_CANDIDATES = [
-      "../basededados/effects.json",
-      "../../basededados/effects.json",
-      "./basededados/effects.json"
-    ];
     const IMG_DIRS = [
       "../imagens/cartas",
       "../../imagens/cartas",
@@ -1146,7 +1137,7 @@
     ];
     const IMG_EXTS = ["png", "jpg", "jpeg", "webp", "PNG", "JPG", "JPEG", "WEBP"];
 
-    const GUARDIAN_STAR_INFO = {
+    let GUARDIAN_STAR_INFO = {
       1: { name: "Lua", icon: "☽" },
       2: { name: "Sol", icon: "☀" },
       3: { name: "Mercúrio", icon: "☿" },
@@ -1159,7 +1150,7 @@
       10: { name: "Plutão", icon: "♇" }
     };
 
-    const ATTRIBUTE_NAMES = {
+    let ATTRIBUTE_NAMES = {
       1: "LUZ",
       2: "TREVAS",
       3: "TERRA",
@@ -1721,6 +1712,29 @@
       el.fmFxLayer?.querySelectorAll(".fm-carta").forEach((n) => n.remove());
     }
 
+    // Aguarda a transição CSS real. O timeout é apenas uma proteção para
+    // navegadores que não disparem transitionend (aba oculta/redução de movimento).
+    function aguardarTransicaoFm(node, propertyName, fallbackMs = 900) {
+      if (!node) return Promise.resolve();
+      return new Promise((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          node.removeEventListener("transitionend", onEnd);
+          node.removeEventListener("transitioncancel", onEnd);
+          resolve();
+        };
+        const onEnd = (event) => {
+          if (event.target === node && (!propertyName || event.propertyName === propertyName)) finish();
+        };
+        const timer = setTimeout(finish, fallbackMs);
+        node.addEventListener("transitionend", onEnd);
+        node.addEventListener("transitioncancel", onEnd);
+      });
+    }
+
     // Todas as sequências visuais passam por uma única fila. Isso impede
     // que fusão, descarte, equipamento e invocação disputem a mesma camada.
     let fmAnimationQueue = Promise.resolve();
@@ -1758,45 +1772,54 @@
 
       limparCamadaFm();
       el.fmFxLayer.classList.add("ativo");
-
       const dest = getCenter(getSlotByZone(targetZone)) || { x: innerWidth * 0.5, y: innerHeight * 0.45 };
       el.fmBrilho.style.left = `${dest.x}px`;
       el.fmBrilho.style.top = `${dest.y}px`;
-
       const fallback = getDefaultHandCenter();
       const nodes = materials.map((card, i) => {
-        const start = sourcePoints[i] || fallback;
-        return criarCartaFm(card, start.x, start.y, "selecionada");
+        const point = sourcePoints[i] || fallback;
+        const node = criarCartaFm(card, point.x, point.y, "selecionada");
+        node.dataset.fmStartY = String(point.y);
+        return node;
       });
 
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      tocarSfx("fusionStep");
-      // Etapa 1: as cartas saem da mão e sobem para a área de fusão.
-      nodes.forEach((node, index) => {
-        const spread = (index - (nodes.length - 1) / 2) * 24;
-        node.style.transition = "left 720ms cubic-bezier(.22,.72,.2,1), top 720ms cubic-bezier(.22,.72,.2,1), transform 720ms ease, opacity 720ms ease";
-        node.style.left = `${dest.x + spread}px`;
-        node.style.top = `${dest.y - 48}px`;
-        node.style.transform = `translate(-50%, -50%) scale(.92) rotate(${index % 2 ? 5 : -5}deg)`;
-      });
-      await esperar(760);
 
-      // Etapa 2: pausa curta e convergência gradual dos materiais.
-      await esperar(320);
-      tocarSfx("fusionStep");
-      nodes.forEach((node, index) => {
-        node.style.transition = "left 1050ms cubic-bezier(.55,.05,.35,1), top 1050ms cubic-bezier(.55,.05,.35,1), transform 1050ms ease-in, opacity 1050ms ease-in";
+      // Cada material ganha destaque e flutua antes de sair. A saída é escalonada
+      // para que o último material permaneça visível e complete a sequência.
+      for (let index = 0; index < nodes.length; index++) {
+        const node = nodes[index];
+        tocarSfx("fusionStep");
+
+        node.style.transition = "transform 320ms cubic-bezier(.2,.8,.2,1), top 320ms ease, filter 320ms ease";
+        const lift = aguardarTransicaoFm(node, "transform", 480);
+        const startY = Number(node.dataset.fmStartY) || fallback.y;
+        node.style.top = `${startY - 42 - index * 5}px`;
+        node.style.transform = `translate(-50%, -50%) translateY(-18px) scale(1.08) rotate(${index % 2 ? 4 : -4}deg)`;
+        node.style.filter = "brightness(1.35) drop-shadow(0 0 12px rgba(120,190,255,.9))";
+        await lift;
+        await esperar(100);
+
+        // A carta flutuante viaja para o centro e só então desaparece.
+        node.style.transition = "left 480ms cubic-bezier(.2,.7,.2,1), top 480ms cubic-bezier(.2,.7,.2,1), transform 480ms ease, opacity 360ms ease";
+        const leave = aguardarTransicaoFm(node, "left", 650);
         node.style.left = `${dest.x}px`;
-        node.style.top = `${dest.y}px`;
-        node.style.opacity = ".08";
-        node.style.transform = `translate(-50%, -50%) scale(.18) rotate(${index % 2 ? 28 : -28}deg)`;
-      });
-      await esperar(1080);
+        node.style.top = `${dest.y - 34}px`;
+        node.style.transform = "translate(-50%, -50%) scale(.28) rotate(0deg)";
+        node.style.opacity = ".05";
+        await leave;
+        node.remove();
 
-      nodes.forEach((node) => node.remove());
+        // Intervalo perceptível entre materiais: nunca somem todos juntos.
+        if (index < nodes.length - 1) await esperar(170);
+      }
+
+      // O último material já concluiu sua saída antes do clarão da fusão.
+      await esperar(260);
       tocarSfx("fusionFlash");
+      const flash = aguardarTransicaoFm(el.fmBrilho, "transform", 700);
       el.fmBrilho.classList.add("ativo");
-      await esperar(520);
+      await flash;
 
       if (resultCard) {
         const nova = criarCartaFm(resultCard, dest.x, dest.y, "resultado");
@@ -1805,10 +1828,30 @@
         stats.style.cssText = "position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:94%;padding:2px;background:rgba(5,8,14,.92);border:1px solid rgba(255,230,150,.8);border-radius:3px;color:#fff;font-size:8px;line-height:1.2;white-space:nowrap;text-align:center;z-index:3;";
         nova.appendChild(stats);
         await new Promise((resolve) => requestAnimationFrame(resolve));
+        const reveal = aguardarTransicaoFm(nova, "transform", 800);
         nova.classList.add("revelada");
+        await reveal;
       }
 
-      await esperar(620);
+      await esperar(300);
+      limparCamadaFm();
+    }
+
+    async function animarDescarteIntermediarioFm(card, sourcePoint) {
+      if (!el.fmFxLayer || !card) {
+        await esperar(100);
+        return;
+      }
+      limparCamadaFm();
+      el.fmFxLayer.classList.add("ativo");
+      const point = sourcePoint || getDefaultHandCenter();
+      const node = criarCartaFm(card, point.x, point.y, "selecionada");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      node.style.transition = "transform 360ms ease-in, opacity 360ms ease-in";
+      const fade = aguardarTransicaoFm(node, "opacity", 550);
+      node.style.opacity = "0";
+      node.style.transform = "translate(-50%, -50%) scale(.16) rotate(18deg)";
+      await fade;
       limparCamadaFm();
     }
 
@@ -1821,26 +1864,31 @@
 
       limparCamadaFm();
       el.fmFxLayer.classList.add("ativo");
-
       const start = sourcePoint || getDefaultHandCenter();
       const target = getCenter(el.playerGySlot) || { x: innerWidth * 0.15, y: innerHeight * 0.5 };
       const node = criarCartaFm(card, start.x, start.y, "selecionada");
 
       tocarSfx("click");
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      // Pequena pausa para a carta destacar-se da mão antes de viajar.
-      node.style.transition = "left 180ms ease, top 180ms ease, transform 180ms ease";
-      node.style.transform = "translate(-50%, -50%) scale(1.08) rotate(-3deg)";
-      await esperar(220);
 
-      // Trajeto lento e contínuo até o cemitério; desaparece apenas ao chegar.
-      node.style.transition = "left 980ms cubic-bezier(.2,.68,.25,1), top 980ms cubic-bezier(.2,.68,.25,1), transform 980ms ease, opacity 260ms ease 720ms";
+      // Primeiro a carta se destaca e flutua acima da mão.
+      node.style.transition = "transform 300ms cubic-bezier(.2,.8,.2,1), top 300ms ease, filter 300ms ease";
+      const lift = aguardarTransicaoFm(node, "transform", 480);
+      node.style.top = `${start.y - 38}px`;
+      node.style.transform = "translate(-50%, -50%) translateY(-16px) scale(1.1) rotate(-4deg)";
+      node.style.filter = "brightness(1.3) drop-shadow(0 0 10px rgba(255,220,130,.8))";
+      await lift;
+      await esperar(140);
+
+      // Só depois da flutuação a carta parte em direção ao Cemitério.
+      node.style.transition = "left 760ms cubic-bezier(.2,.68,.25,1), top 760ms cubic-bezier(.2,.68,.25,1), transform 760ms ease, opacity 420ms ease 340ms";
+      const travel = aguardarTransicaoFm(node, "left", 950);
       node.style.left = `${target.x}px`;
       node.style.top = `${target.y}px`;
-      node.style.transform = "translate(-50%, -50%) scale(.72) rotate(8deg)";
-      node.style.opacity = ".12";
-
-      await esperar(1040);
+      node.style.transform = "translate(-50%, -50%) scale(.68) rotate(10deg)";
+      node.style.opacity = ".08";
+      await travel;
+      await esperar(100);
       limparCamadaFm();
     }
 
@@ -2125,28 +2173,34 @@
             sourcePoints.set(step.resultCard, targetCenter);
           } else {
             const discardStart = sourcePoints.get(step.discarded) || targetCenter;
+            const isGeneratedIntermediate = (outcome.generatedDiscardCards || []).includes(step.discarded);
             try {
-              await animarDescarteFm(step.discarded, discardStart);
+              if (isGeneratedIntermediate) {
+                // Resultado temporário de fusão não é uma carta física e não entra no GY.
+                await animarDescarteIntermediarioFm(step.discarded, discardStart);
+              } else {
+                await animarDescarteFm(step.discarded, discardStart);
+              }
             } catch (error) {
               console.error("Erro ao animar carta descartada na sequência:", error);
             } finally {
-              // Também contempla um resultado intermediário que foi descartado.
-              pushCardToPlayerGy(step.discarded);
+              if (!isGeneratedIntermediate) pushCardToPlayerGy(step.discarded);
               renderAll();
             }
           }
         }
 
-        // Materiais resolvem primeiro; a carta sobrevivente é revelada e desce ao campo por último.
-        const survivorStart = outcome.survivorEntry?.card
-          ? sourcePoints.get(outcome.survivorEntry.card)
-          : null;
-        const revealStart = survivorStart || {
-          x: targetCenter.x,
-          y: Math.max(70, targetCenter.y - 105)
-        };
-        await esperar(420);
-        await animarCartaParaCampoFm(finalCard, zone, revealStart);
+        // Se a última etapa foi uma fusão, animarFusaoFm já revelou o resultado
+        // diretamente na zona escolhida: não repetir a entrada da mesma carta.
+        // Só há uma entrada adicional quando uma carta física sobreviveu a um descarte.
+        const lastStep = outcome.steps[outcome.steps.length - 1];
+        if (lastStep?.kind === "discard" && !outcome.survivorGenerated) {
+          const survivorStart = outcome.survivorEntry?.card
+            ? sourcePoints.get(outcome.survivorEntry.card)
+            : null;
+          await esperar(180);
+          await animarCartaParaCampoFm(finalCard, zone, survivorStart || getDefaultHandCenter());
+        }
       };
 
       enfileirarAnimacaoFm("sequência de fusão", animateSequence)
@@ -3169,40 +3223,26 @@
     mobileDuelLayout.addEventListener("change", syncDuelistProfilesLayout);
 
     async function bootDb() {
-      for (const path of EFFECTS_CANDIDATES) {
-        try {
-          const effectsResponse = await fetch(path, { cache: "no-store" });
-          if (!effectsResponse.ok) continue;
-          const effectsJson = await effectsResponse.json();
-          if (effectsJson && typeof effectsJson === "object" && !Array.isArray(effectsJson)) {
-            ui.cardEffects = effectsJson;
-            engine.setCardEffects?.(effectsJson);
-            break;
-          }
-        } catch {}
-      }
-
-      applyProfiles();
-      applyDeck([], false);
-      ui.displayedPlayerLp = state.playerLp;
-      ui.displayedEnemyLp = state.enemyLp;
-      renderAll();
-
-      for (const path of DB_CANDIDATES) {
-        try {
-          const res = await fetch(path, { cache: "no-store" });
-          if (!res.ok) continue;
-          const json = await res.json();
-          const list = Array.isArray(json) ? json : json?.cards || json?.cartas || [];
-          if (list.length) {
-            ui.loadedDbPath = path;
-            applyDeck(list, true);
-            ui.displayedPlayerLp = state.playerLp;
-            ui.displayedEnemyLp = state.enemyLp;
-            renderAll();
-            break;
-          }
-        } catch {}
+      try {
+        const masters = await window.RareHunterMestres.load();
+        GUARDIAN_STAR_INFO = masters.catalog.guardianStars;
+        ATTRIBUTE_NAMES = masters.catalog.attributes;
+        engine.setCatalog?.(masters.catalog);
+        ui.cardEffects = masters.effects || {};
+        engine.setCardEffects?.(ui.cardEffects);
+        applyProfiles();
+        applyDeck([], false);
+        ui.displayedPlayerLp = state.playerLp;
+        ui.displayedEnemyLp = state.enemyLp;
+        renderAll();
+        ui.loadedDbPath = "basededados/cartamestre.json + bancos mestres";
+        applyDeck(masters.cards, true);
+        ui.displayedPlayerLp = state.playerLp;
+        ui.displayedEnemyLp = state.enemyLp;
+        renderAll();
+      } catch (error) {
+        console.error("Falha ao carregar bancos mestres:", error);
+        alert("Não foi possível carregar os bancos mestres do Rare Hunter. Atualize a página ou verifique a conexão.");
       }
     }
 

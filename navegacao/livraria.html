@@ -6,7 +6,8 @@
     <title>YGO Rare Hunter — Livraria de Cartas</title>
     
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../basededados/mestres.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -624,7 +625,7 @@
     <!-- JAVASCRIPT (Dicionários do Forbidden Memories + Leitor JSON)          -->
     <!-- ===================================================================== -->
     <script>
-        const CARD_TYPES = {
+        let CARD_TYPES = {
             0: 'Dragon', 1: 'Spellcaster', 2: 'Zombie', 3: 'Warrior',
             4: 'Beast-Warrior', 5: 'Beast', 6: 'Winged Beast', 7: 'Fiend',
             8: 'Fairy', 9: 'Insect', 10: 'Dinosaur', 11: 'Reptile',
@@ -633,12 +634,12 @@
             20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip'
         };
 
-        const CARD_ATTRIBUTES = {
+        let CARD_ATTRIBUTES = {
             0: 'LUZ', 1: 'TREVAS', 2: 'TERRA', 3: 'ÁGUA',
             4: 'FOGO', 5: 'VENTO', 6: 'DIVINO', 7: 'MAGIA/ARMADILHA'
         };
 
-        const GUARDIAN_STARS = {
+        let GUARDIAN_STARS = {
             0: { name: 'Nenhum', icon: '✦' },
             1: { name: 'Marte', icon: '♂' },
             2: { name: 'Júpiter', icon: '♃' },
@@ -813,42 +814,20 @@
             location.reload();
         }
 
-        async function fetchMasterCardsFromNetwork() {
-            const pathParts = location.pathname.split('/').filter(Boolean);
-            const candidates = ['../basededados/cartamestre.json', '/basededados/cartamestre.json'];
-            if (pathParts.length > 1 && pathParts[1] === 'navegacao') {
-                candidates.push('/' + pathParts[0] + '/basededados/cartamestre.json');
-            }
-
-            for (const path of [...new Set(candidates)]) {
-                try {
-                    const response = await fetch(path, { cache: 'no-store' });
-                    if (!response.ok) continue;
-                    const data = await response.json();
-                    const cards = Array.isArray(data) ? data : data?.cards;
-                    if (Array.isArray(cards) && cards.length > 0) return data;
-                } catch (err) {}
-            }
-            return null;
-        }
-
         async function loadMasterJson() {
-            const networkData = await fetchMasterCardsFromNetwork();
-            if (networkData) {
-                await saveCardsToChromeCache(networkData);
-                processCardsDatabase(networkData);
-                return;
+            try {
+                const data = await window.RareHunterMestres.load();
+            CARD_TYPES = data.catalog.types;
+            CARD_ATTRIBUTES = data.catalog.attributes;
+            GUARDIAN_STARS = data.catalog.guardianStars;
+                processCardsDatabase(data.cards);
+                await saveCardsToChromeCache(data.cards);
+            } catch (error) {
+                document.getElementById('loading-spinner').classList.add('hidden');
+                document.getElementById('results-count').textContent = 'Não foi possível carregar os bancos mestres. Verifique a conexão e atualize a página.';
+                document.getElementById('fallback-loader').classList.remove('hidden');
+                console.error(error);
             }
-
-            const cachedData = await getCardsFromChromeCache();
-            if (cachedData) {
-                processCardsDatabase(cachedData);
-                return;
-            }
-
-            document.getElementById('loading-spinner').classList.add('hidden');
-            document.getElementById('results-count').textContent = 'Não foi possível carregar cartamestre.json. Verifique a conexão e atualize a página.';
-            document.getElementById('fallback-loader').classList.remove('hidden');
         }
 
         document.getElementById('manual-json-input').addEventListener('change', (e) => {
@@ -1089,7 +1068,9 @@
                 gsRow.style.display = 'none';
             }
 
-            document.getElementById('cim-desc').textContent = card.Description || 'Sem descrição cadastrada.';
+            document.getElementById('cim-desc').textContent = window.RareHunterMestres?.getCardDescription
+                ? window.RareHunterMestres.getCardDescription(card)
+                : (card.DescriptionPt || card.Descricao || card.Description || 'Sem descrição cadastrada.');
 
             const atkDefEl = document.getElementById('cim-atkdef');
             if (!isSpellOrTrap) {
