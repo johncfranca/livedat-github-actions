@@ -299,17 +299,15 @@
         .deck-card-art img { object-fit:contain; }
         .chest-card-art { width:38px; height:54px; }
         @media (max-width: 639px) {
-            #deck-list { grid-template-columns:repeat(8,minmax(0,1fr)) !important; gap:3px !important; max-height:none !important; }
-            .ygo-deck-slot { padding:1px !important; border-radius:5px !important; min-width:0; }
-            /* Deck mobile: manter a arte visível e os controles sobre a miniatura. */
-            .ygo-deck-slot { position:relative !important; padding:1px !important; border-radius:5px !important; min-width:0; }
-            .deck-card-art { display:flex !important; width:100%; aspect-ratio:.70 / 1; border:0 !important; background:transparent !important; border-radius:4px !important; }
+            #deck-list { grid-template-columns:repeat(8,minmax(0,1fr)) !important; grid-auto-rows:min-content !important; align-content:start !important; align-items:start !important; gap:3px !important; max-height:none !important; }
+            .ygo-deck-slot { display:flex !important; flex-direction:column !important; align-self:start !important; height:fit-content !important; min-height:0 !important; padding:1px !important; border-radius:5px !important; min-width:0; }
+            .deck-card-art { display:flex !important; flex:0 0 auto !important; width:100%; height:auto !important; aspect-ratio:.70 / 1; border:0 !important; background:transparent !important; border-radius:4px !important; }
             .deck-card-art img { display:block !important; width:100%; height:100%; object-fit:contain !important; }
-            .deck-card-controls { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; margin-top:2px; min-height:14px; }
-            .deck-card-control { width:13px; min-width:13px; height:13px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; font-size:9px; line-height:1; box-shadow:none; }
+            .deck-card-controls { display:flex; flex:0 0 auto !important; align-items:center; justify-content:center; gap:5px; width:100%; margin-top:0 !important; min-height:0 !important; height:9px !important; line-height:1 !important; }
+            .deck-card-control { width:8px; min-width:8px; height:8px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; font-size:6px; line-height:1; box-shadow:none; }
             .deck-card-control-remove { color:#f87171; }
             .deck-card-control-add { color:#34d399; }
-            .deck-card-control i { font-size:9px; }
+            .deck-card-control i { font-size:6px; line-height:1; }
             .chest-card-art-button { padding:0; display:block; background:#0c101a; }
             /* Baú: três áreas fixas para impedir colisão entre nome, atributos e ações. */
             .chest-card-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) auto !important; align-items:center !important; gap:9px !important; padding:8px !important; min-height:78px; }
