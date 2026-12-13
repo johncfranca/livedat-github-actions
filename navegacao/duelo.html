@@ -1673,6 +1673,10 @@
       for (const dir of IMG_DIRS) {
         for (const ext of IMG_EXTS) paths.push(`${dir}/${id}.${ext}`);
       }
+      const cardCode = typeof cardOrId === "object"
+        ? Number(cardOrId.CardCode ?? cardOrId.cardCode ?? cardOrId.card_code ?? 0)
+        : 0;
+      if (cardCode > 0) paths.push("https://images.ygoprodeck.com/images/cards/" + cardCode + ".jpg");
 
       let idx = 0;
       const next = () => {
