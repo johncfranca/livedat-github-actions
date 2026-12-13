@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "types": {
+    "0": "Dragon",
+    "1": "Spellcaster",
+    "2": "Zombie",
+    "3": "Warrior",
+    "4": "Beast-Warrior",
+    "5": "Beast",
+    "6": "Winged Beast",
+    "7": "Fiend",
+    "8": "Fairy",
+    "9": "Insect",
+    "10": "Dinosaur",
+    "11": "Reptile",
+    "12": "Fish",
+    "13": "Sea Serpent",
+    "14": "Machine",
+    "15": "Thunder",
+    "16": "Aqua",
+    "17": "Pyro",
+    "18": "Rock",
+    "19": "Plant",
+    "20": "Magic",
+    "21": "Trap",
+    "22": "Ritual",
+    "23": "Equip"
+  },
+  "attributes": {
+    "0": "LUZ",
+    "1": "TREVAS",
+    "2": "TERRA",
+    "3": "ÁGUA",
+    "4": "FOGO",
+    "5": "VENTO",
+    "6": "DIVINO",
+    "7": "MAGIA/ARMADILHA"
+  },
+  "guardianStars": {
+    "0": {
+      "name": "Nenhum",
+      "icon": "✦"
+    },
+    "1": {
+      "name": "Marte",
+      "icon": "♂"
+    },
+    "2": {
+      "name": "Júpiter",
+      "icon": "♃"
+    },
+    "3": {
+      "name": "Saturno",
+      "icon": "♄"
+    },
+    "4": {
+      "name": "Urano",
+      "icon": "♅"
+    },
+    "5": {
+      "name": "Plutão",
+      "icon": "♇"
+    },
+    "6": {
+      "name": "Netuno",
+      "icon": "♆"
+    },
+    "7": {
+      "name": "Mercúrio",
+      "icon": "☿"
+    },
+    "8": {
+      "name": "Sol",
+      "icon": "☀"
+    },
+    "9": {
+      "name": "Lua",
+      "icon": "☽"
+    },
+    "10": {
+      "name": "Vênus",
+      "icon": "♀"
+    }
+  }
+}
