@@ -102,6 +102,7 @@
         @media (max-width: 640px) {
             main { padding: 0.65rem !important; gap: 0.65rem !important; }
             header { padding: 0.55rem 0.7rem !important; }
+            header > div:last-child { display: none !important; }
             header h2 { font-size: 0.78rem !important; line-height: 1.2; }
             header p { font-size: 9px !important; }
             #sidebar { width: min(82vw, 260px); }
@@ -272,7 +273,7 @@
                 <div class="bg-obsidian-900/90 border border-slate-800 rounded-xl px-3 py-1.5 hidden sm:flex items-center gap-1.5">
                     <i class="fa-solid fa-calendar-check text-mystic-500 text-[11px]"></i>
                     <span class="text-slate-400">Formato:</span>
-                    <strong id="banlist-format-badge" class="text-slate-100 font-semibold">Ranked / Geral</strong>
+                    <strong id="banlist-format-badge" class="text-slate-100 font-semibold">PvP online</strong>
                 </div>
                 <div class="bg-obsidian-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
                     <i class="fa-solid fa-crown text-gold-400 text-[11px]"></i>
@@ -480,7 +481,7 @@
 
         const SCOPE_LABELS = {
             ALL: 'PvP online e torneios',
-            RANKED: 'Ranqueada / Geral',
+            RANKED: 'Ranqueada',
             TOURNAMENTS: 'Torneios'
         };
 
