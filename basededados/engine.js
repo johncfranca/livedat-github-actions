@@ -18,39 +18,25 @@
   const ENEMY_MON_ZONES = ["enemy-m-1", "enemy-m-2", "enemy-m-3", "enemy-m-4", "enemy-m-5"];
 
   const NUMERIC_TYPE_MAP = {
-    0: "Dragon",
-    1: "Spellcaster",
-    2: "Zombie",
-    3: "Warrior",
-    4: "Beast-Warrior",
-    5: "Beast",
-    6: "Winged Beast",
-    7: "Fiend",
-    8: "Insect",
-    9: "Dinosaur",
-    10: "Reptile",
-    11: "Fish",
-    12: "Sea Serpent",
-    13: "Machine",
-    14: "Thunder",
-    15: "Aqua",
-    16: "Pyro",
-    17: "Rock",
-    18: "Plant",
-    19: "Spellcaster",
-    20: "Magic",
-    21: "Trap"
+    0: "Dragon", 1: "Spellcaster", 2: "Zombie", 3: "Warrior",
+    4: "Beast-Warrior", 5: "Beast", 6: "Winged Beast", 7: "Fiend",
+    8: "Insect", 9: "Dinosaur", 10: "Reptile", 11: "Fish",
+    12: "Sea Serpent", 13: "Machine", 14: "Thunder", 15: "Aqua",
+    16: "Pyro", 17: "Rock", 18: "Plant", 19: "Fairy",
+    20: "Magic", 21: "Trap", 22: "Ritual", 23: "Equip",
+    24: "Besta Divina"
   };
 
   const NUMERIC_ATTRIBUTE_MAP = {
-    0: "None",
-    1: "Earth",
-    2: "Wind",
+    0: "Light",
+    1: "Dark",
+    2: "Earth",
     3: "Water",
     4: "Fire",
-    5: "Light",
-    6: "Dark",
-    7: "Trap"
+    5: "Wind",
+    6: "Magic/Equip/Ritual",
+    7: "Trap",
+    8: "Divine"
   };
 
   const MAGIC_TYPE_IDS = new Set([20]);
@@ -150,25 +136,40 @@
   }
 
   function getEquipmentCompatibility(equipCardOrId, monsterCardOrId) {
-    const equipId = typeof equipCardOrId === "object" ? toFiniteNumber(equipCardOrId?.Id ?? equipCardOrId?.id) : toFiniteNumber(equipCardOrId);
-    const monsterId = typeof monsterCardOrId === "object" ? toFiniteNumber(monsterCardOrId?.Id ?? monsterCardOrId?.id) : toFiniteNumber(monsterCardOrId);
-    if (equipId === null || monsterId === null) return false;
+    const equipId = typeof equipCardOrId === "object"
+      ? toFiniteNumber(equipCardOrId?.Id ?? equipCardOrId?.id)
+      : toFiniteNumber(equipCardOrId);
+    const monster = typeof monsterCardOrId === "object"
+      ? monsterCardOrId
+      : cardsById.get(toFiniteNumber(monsterCardOrId));
+    const monsterId = toFiniteNumber(monster?.Id ?? monster?.id ?? monsterCardOrId);
+    if (equipId === null || monsterId === null || !monster) return false;
+
     const entry = cardEffects[String(equipId)];
-    const effect = Array.isArray(entry?.effects) ? entry.effects.find((item) => item?.trigger === "on_equip") : null;
+    const effect = Array.isArray(entry?.effects)
+      ? entry.effects.find((item) => item?.trigger === "on_equip")
+      : null;
     if (!effect) return EQUIP_COMPATIBILITY.get(equipId)?.has(monsterId) ?? false;
+
     const condition = effect.condition || {};
-    if (condition.anyMonster) return true;
+    if (condition.anyMonster === true) return true;
     if (Array.isArray(condition.monsterIds) && condition.monsterIds.includes(monsterId)) return true;
-    const monster = cardsById.get(monsterId);
-    if (!monster) return false;
+
     const type = toFiniteNumber(monster.Type ?? monster.CardType ?? monster.type);
     const attribute = toFiniteNumber(monster.Attribute ?? monster.attribute);
     if (Array.isArray(condition.excludeAttributes) && condition.excludeAttributes.includes(attribute)) return false;
-    const typeMatch = Array.isArray(condition.types) && condition.types.includes(type);
-    const attributeMatch = Array.isArray(condition.attributes) && condition.attributes.includes(attribute);
-    if (condition.matchAny) return typeMatch || attributeMatch;
-    if (Array.isArray(condition.types) || Array.isArray(condition.attributes)) return typeMatch || attributeMatch;
-    return false;
+    const hasTypeRule = Array.isArray(condition.types) && condition.types.length > 0;
+    const hasAttributeRule = Array.isArray(condition.attributes) && condition.attributes.length > 0;
+    const typeMatch = hasTypeRule && condition.types.includes(type);
+    const attributeMatch = hasAttributeRule && condition.attributes.includes(attribute);
+
+    if (condition.matchAny === true) {
+      return (hasTypeRule && typeMatch) || (hasAttributeRule && attributeMatch);
+    }
+    if (hasTypeRule && hasAttributeRule) return typeMatch && attributeMatch;
+    if (hasTypeRule) return typeMatch;
+    if (hasAttributeRule) return attributeMatch;
+    return EQUIP_COMPATIBILITY.get(equipId)?.has(monsterId) ?? false;
   }
 
   function isSupportedEquipment(card) {
@@ -344,6 +345,65 @@
     if (!unit) return;
     sendToGraveyard(zone.startsWith("player-") ? "player" : "enemy", unit.card);
     delete state.field[zone];
+    recalculateAllMonsterStats();
+  }
+
+  const PLAYER_TRAP_RULES = {
+    681: { maxAtk: 500 }, 682: { maxAtk: 1000 }, 683: { maxAtk: 1500 },
+    684: { maxAtk: 2000 }, 685: { maxAtk: 3000 }
+  };
+
+  function getArmedPlayerTrapIds() {
+    return PLAYER_ST_ZONES.filter((zone) => {
+      const unit = state.field[zone];
+      return unit?.card && unit.faceDown && Number(unit.summonedTurn) < Number(state.turn);
+    }).map((zone) => ({
+      zone, unit: state.field[zone],
+      id: toFiniteNumber(state.field[zone].card.Id ?? state.field[zone].card.id)
+    }));
+  }
+
+  function activatePlayerTrap(zone, enemyZone, message) {
+    const trapUnit = state.field[zone];
+    if (!trapUnit?.card) return false;
+    const trapCard = trapUnit.card;
+    delete state.field[zone];
+    sendToGraveyard("player", trapCard);
+    pushAnimFeedback({ kind: "trap-activated", trapCard, targetCard: state.field[enemyZone]?.card || null, targetZone: enemyZone });
+    setEvent("trap-activated", message || (trapCard.Name + " foi ativada!"));
+    return true;
+  }
+
+  function resolvePlayerTrapOnEnemySummon(enemyZone) {
+    const enemy = state.field[enemyZone];
+    if (!enemy?.card) return false;
+    const atk = getCardAtk(enemy.card);
+    for (const trap of getArmedPlayerTrapIds()) {
+      const rule = PLAYER_TRAP_RULES[trap.id];
+      if (!rule || atk > rule.maxAtk) continue;
+      const enemyName = enemy.card.Name;
+      activatePlayerTrap(trap.zone, enemyZone, trap.unit.card.Name + " ativou e destruiu " + enemyName + " (" + atk + " ATK).");
+      destroyCardAt(enemyZone);
+      return true;
+    }
+    return false;
+  }
+
+  function resolvePlayerTrapOnEnemyAttack(enemyZone) {
+    const enemy = state.field[enemyZone];
+    if (!enemy?.card) return false;
+    const trap = getArmedPlayerTrapIds().find((item) => item.id === 686);
+    if (!trap) return false;
+    const trapName = trap.unit.card.Name;
+    activatePlayerTrap(trap.zone, enemyZone,
+      trap.id === 686
+        ? trapName + " ativou e destruiu o monstro atacante " + enemy.card.Name + "."
+        : trapName + " foi revelada; nenhum efeito foi aplicado.");
+    if (trap.id === 686) {
+      destroyCardAt(enemyZone);
+      return true;
+    }
+    return false;
   }
 
   function checkVictory() {
@@ -618,14 +678,13 @@
       setEvent("warn", "Aguarde o turno do jogador.");
       return false;
     }
-    if (state.playedCardThisTurn) {
-      setEvent("warn", "Você só pode jogar 1 carta da mão por turno.");
-      return false;
-    }
     const card = state.hand[handIdx];
     if (!card) return false;
-
     const kind = getCardKind(card);
+    if (state.playedCardThisTurn && kind !== "EQUIP") {
+      setEvent("warn", "Você só pode fazer uma jogada principal por turno; equipamento é uma aplicação adicional.");
+      return false;
+    }
     if (kind === "TRAP" && mode !== "SET") {
       setEvent("warn", "Armadilhas precisam ser setadas.");
       return false;
@@ -669,8 +728,10 @@
       setEvent("warn", "Aguarde o turno do jogador.");
       return false;
     }
-    if (state.playedCardThisTurn) {
-      setEvent("warn", "Você só pode jogar 1 carta da mão por turno.");
+    const pendingCard = state.hand[handIdx];
+    const pendingKind = pendingCard ? getCardKind(pendingCard) : null;
+    if (state.playedCardThisTurn && pendingKind !== "EQUIP") {
+      setEvent("warn", "Você só pode fazer uma jogada principal por turno; equipamento é uma aplicação adicional.");
       return false;
     }
     if (!targetZone) return false;
@@ -723,12 +784,13 @@
       if (!survivorCard) return rejectInvalidFusion();
 
       state.field[targetZone] = {
-        card: survivorCard,
+        card: { ...survivorCard },
         position: mode,
         faceDown: false,
         attackedThisTurn: false,
         summonedTurn: state.turn
       };
+      recalculateMonsterStats(state.field[targetZone]);
 
       pushAnimFeedback({
         kind: fusionOutcome.matched ? "fusion-combine" : "fusion-sequence",
@@ -770,12 +832,14 @@
       if (fusionResult) {
         sendToGraveyard("player", existingCard);
         sendToGraveyard("player", card);
-        state.field[targetZone] = { card: fusionResult, position: monsterMode, faceDown: false, attackedThisTurn: false, summonedTurn: state.turn, summonMethod: "fusion" };
+        state.field[targetZone] = { card: { ...fusionResult }, position: monsterMode, faceDown: false, attackedThisTurn: false, summonedTurn: state.turn, summonMethod: "fusion" };
+        recalculateMonsterStats(state.field[targetZone]);
         pushAnimFeedback({ kind: "field-fusion", existingCard, newCard: card, resultCard: fusionResult, targetZone });
         setEvent("fusion-success", existingCard.Name + " + " + card.Name + " = " + fusionResult.Name + ".");
       } else {
         sendToGraveyard("player", existingCard);
-        state.field[targetZone] = { card, position: monsterMode, faceDown: false, attackedThisTurn: false, summonedTurn: state.turn };
+        state.field[targetZone] = { card: { ...card }, position: monsterMode, faceDown: false, attackedThisTurn: false, summonedTurn: state.turn };
+        recalculateMonsterStats(state.field[targetZone]);
         pushAnimFeedback({ kind: "field-replace", discardedCard: existingCard, newCard: card, targetZone });
         setEvent("summon-replace", existingCard.Name + " foi enviado ao Cemitério para a entrada de " + card.Name + ".");
       }
@@ -789,57 +853,82 @@
 
     if (kind === "EQUIP") {
       const targetUnit = state.field[targetZone];
-      if (!targetZone.startsWith("player-m-") || !targetUnit || !targetUnit.card || getCardKind(targetUnit.card) !== "MONSTER") {
+      if (!targetZone.startsWith("player-m-") || !targetUnit?.card || getCardKind(targetUnit.card) !== "MONSTER") {
         setEvent("warn", "Escolha um monstro seu que já esteja no campo para equipar.");
-        return false;
-      }
-      if (!isSupportedEquipment(card)) {
-        setEvent("warn", "Este equipamento ainda não possui compatibilidade cadastrada.");
         return false;
       }
 
       const equipCard = card;
       const equipId = toFiniteNumber(equipCard.Id ?? equipCard.id);
-      const monsterCardId = toFiniteNumber(targetUnit.card.Id ?? targetUnit.card.id);
-      const compatible = getEquipmentCompatibility(equipCard, monsterCardId) === true;
-      const equipEffect = cardEffects[String(equipId)]?.effects?.find((effect) => effect?.trigger === "on_equip");
-      state.hand.splice(handIdx, 1);
-      sendToGraveyard("player", equipCard);
+      const equipEntry = equipId === null ? null : cardEffects[String(equipId)];
+      const equipEffect = Array.isArray(equipEntry?.effects)
+        ? equipEntry.effects.find((effect) => effect?.trigger === "on_equip")
+        : null;
+      const supportedAction = ["equip_boost", "change_to_machine", "harpie_copies"].includes(equipEffect?.action);
+      if (!isSupportedEquipment(equipCard) || !supportedAction) {
+        setEvent("warn", equipCard.Name + " ainda não possui uma ação de equipamento implementada.");
+        return false;
+      }
 
-      if (compatible && equipEffect?.action === "equip_boost") {
+      const monster = targetUnit.card;
+      const compatible = getEquipmentCompatibility(equipCard, monster) === true;
+      if (!compatible) {
+        setEvent("warn", equipCard.Name + " não é compatível com " + monster.Name + ". A carta continua na sua mão.");
+        return false;
+      }
+
+      // Validar pré-condições específicas antes de consumir o equipamento.
+      let harpie = null;
+      let harpieZones = [];
+      if (equipEffect.action === "harpie_copies") {
+        harpie = cardsById.get(62);
+        harpieZones = PLAYER_MON_ZONES.filter((zone) => !state.field[zone]).slice(0, 2);
+        if (!harpie || harpieZones.length !== 2) {
+          setEvent("warn", "Egotista Elegante precisa de dois espaços MON livres e da carta Dama Harpia cadastrada. O equipamento continua na mão.");
+          return false;
+        }
+      }
+
+      // Aplicar o efeito primeiro; somente depois mover a carta de equipamento ao Cemitério.
+      if (equipEffect.action === "equip_boost") {
         const atkBonus = toFiniteNumber(equipEffect.atk) ?? EQUIP_BONUS;
         const defBonus = toFiniteNumber(equipEffect.def) ?? EQUIP_BONUS;
-        const updatedMonster = { ...targetUnit.card,
-          Attack: getCardAtk(targetUnit.card) + atkBonus,
-          Defense: getCardDef(targetUnit.card) + defBonus };
-        updatedMonster.Atk = updatedMonster.Attack;
-        updatedMonster.Def = updatedMonster.Defense;
+        const updatedMonster = { ...monster };
+        if (!Number.isFinite(updatedMonster._rhBaseAttack)) updatedMonster._rhBaseAttack = getCardAtk(updatedMonster);
+        if (!Number.isFinite(updatedMonster._rhBaseDefense)) updatedMonster._rhBaseDefense = getCardDef(updatedMonster);
+        updatedMonster._rhEquipBonusAtk = (toFiniteNumber(updatedMonster._rhEquipBonusAtk) ?? 0) + atkBonus;
+        updatedMonster._rhEquipBonusDef = (toFiniteNumber(updatedMonster._rhEquipBonusDef) ?? 0) + defBonus;
         targetUnit.card = updatedMonster;
         targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), equipId];
+        const result = recalculateMonsterStats(targetUnit);
+        if (!result || result.atk !== getCardAtk(updatedMonster) || result.def !== getCardDef(updatedMonster)) {
+          // Não consome a carta se os atributos não foram efetivamente recalculados.
+          targetUnit.card = monster;
+          targetUnit.equipmentIds = (targetUnit.equipmentIds || []).filter((id) => id !== equipId);
+          setEvent("warn", "Não foi possível aplicar os bônus do equipamento. A carta continua na mão.");
+          return false;
+        }
+        state.hand.splice(handIdx, 1);
+        sendToGraveyard("player", equipCard);
         pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: Math.max(atkBonus, defBonus), atkBonus, defBonus });
         setEvent("equip-success", equipCard.Name + " equipada em " + updatedMonster.Name + ". ATK +" + atkBonus + " / DEF +" + defBonus + ".");
-      } else if (compatible && equipEffect?.action === "change_to_machine") {
-        const updatedMonster = { ...targetUnit.card, Type: 13, CardType: 13, type: 13 };
+      } else if (equipEffect.action === "change_to_machine") {
+        const updatedMonster = { ...monster, Type: 13, CardType: 13, type: 13 };
         targetUnit.card = updatedMonster;
         targetUnit.equipmentIds = [...(Array.isArray(targetUnit.equipmentIds) ? targetUnit.equipmentIds : []), equipId];
+        recalculateMonsterStats(targetUnit);
+        state.hand.splice(handIdx, 1);
+        sendToGraveyard("player", equipCard);
         pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...updatedMonster }, targetZone, bonus: 0 });
         setEvent("equip-success", equipCard.Name + " transformou " + updatedMonster.Name + " em Máquina.");
-      } else if (compatible && equipEffect?.action === "harpie_copies") {
-        const harpie = cardsById.get(62);
-        const freeZones = PLAYER_MON_ZONES.filter((zone) => !state.field[zone]).slice(0, 2);
-        if (harpie && freeZones.length === 2) {
-          for (const zone of freeZones) {
-            state.field[zone] = { card: { ...harpie }, position: "ATK", faceDown: false, attackedThisTurn: false, equipmentIds: [] };
-          }
-          pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...harpie }, targetZone, bonus: 0, summonedCopies: 2 });
-          setEvent("equip-success", "Egotista Elegante invocou duas cópias da Dama Harpia.");
-        } else {
-          pushAnimFeedback({ kind: "equip-fail", equipCard, monsterCard: { ...targetUnit.card }, targetZone, bonus: 0 });
-          setEvent("equip-fail", "Egotista Elegante precisa de dois espaços MON livres e da carta Dama Harpia cadastrada.");
+      } else if (equipEffect.action === "harpie_copies") {
+        state.hand.splice(handIdx, 1);
+        sendToGraveyard("player", equipCard);
+        for (const zone of harpieZones) {
+          state.field[zone] = { card: { ...harpie }, position: "ATK", faceDown: false, attackedThisTurn: false, equipmentIds: [] };
         }
-      } else {
-        pushAnimFeedback({ kind: "equip-fail", equipCard, monsterCard: { ...targetUnit.card }, targetZone, bonus: 0 });
-        setEvent("equip-fail", equipCard.Name + " não pôde ser aplicada a " + targetUnit.card.Name + ". O monstro permaneceu no campo.");
+        pushAnimFeedback({ kind: "equip-success", equipCard, monsterCard: { ...harpie }, targetZone, bonus: 0, summonedCopies: 2 });
+        setEvent("equip-success", "Egotista Elegante invocou duas cópias da Dama Harpia.");
       }
 
       finishFusionMode();
@@ -871,15 +960,31 @@
     if (kind === "TRAP") mode = "SET";
     if (kind === "MAGIC" && mode !== "ACTIVATE") mode = "SET";
 
-    const isFaceDown = isST && mode === "SET";
+    if (kind === "MONSTER" && !["ATK", "DEF", "SET"].includes(mode)) mode = "ATK";
+    const isFaceDown = (isST && mode === "SET") || (kind === "MONSTER" && mode === "SET");
+    if (kind === "MONSTER" && mode === "SET") mode = "DEF";
 
     state.field[targetZone] = {
-      card,
+      card: kind === "MONSTER" ? { ...card } : card,
       position: mode,
       faceDown: isFaceDown,
       attackedThisTurn: false,
       summonedTurn: state.turn
     };
+    recalculateMonsterStats(state.field[targetZone]);
+
+    // Magias de terreno permanecem ativas no campo e recalculam todos os monstros.
+    if (kind === "MAGIC" && FIELD_TERRAIN_RULES[toFiniteNumber(card.Id ?? card.id)]) {
+      const previousTerrain = Object.entries(state.field).find(([zone, unit]) =>
+        zone !== targetZone && zone.startsWith("player-st-") && !unit.faceDown &&
+        FIELD_TERRAIN_RULES[toFiniteNumber(unit.card?.Id ?? unit.card?.id)]
+      );
+      if (previousTerrain) {
+        sendToGraveyard("player", previousTerrain[1].card);
+        delete state.field[previousTerrain[0]];
+      }
+    }
+    recalculateAllMonsterStats();
 
     state.hand.splice(handIdx, 1);
     finishFusionMode();
@@ -911,8 +1016,12 @@
     }
 
     unit.position = targetPos;
-    unit.faceDown = false;
-    setEvent("position", `${unit.card.Name} mudou para ${targetPos}.`);
+    // Monstros setados permanecem ocultos ao alternar a orientação no campo.
+    if (unit.faceDown) {
+      setEvent("position", "Posição do monstro setado alterada para " + targetPos + ", sem revelar a carta.");
+    } else {
+      setEvent("position", unit.card.Name + " mudou para " + targetPos + ".");
+    }
     return true;
   }
 
@@ -923,6 +1032,58 @@
   }
 
   let cardEffects = {};
+
+  // Os valores originais ficam preservados. ATK/DEF exibidos são sempre
+  // recalculados a partir da base + equipamentos + terreno ativo.
+  const FIELD_TERRAIN_RULES = {
+    330: { favorable: [4, 5, 8, 18] },       // Forest: Beast-Warrior, Beast, Insect, Plant
+    331: { favorable: [2, 9, 17] },          // Wasteland: Zombie, Dinosaur, Rock
+    332: { favorable: [0, 6, 14] },          // Mountain: Dragon, Winged Beast, Thunder
+    333: { favorable: [3, 4] },              // Sogen: Warrior, Beast-Warrior
+    334: { favorable: [14, 15], unfavorable: [13, 16] }, // Umi
+    335: { favorable: [1, 7], unfavorable: [19] } // Yami: Spellcaster/Fiend favor; Fairy unfavorable
+  };
+
+  function getActiveTerrainId() {
+    const entries = Object.entries(state.field || {}).filter(([zone]) => zone.startsWith("player-st-")).map(([, unit]) => unit);
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const unit = entries[i];
+      if (!unit?.card || unit.faceDown) continue;
+      const id = toFiniteNumber(unit.card.Id ?? unit.card.id);
+      if (id !== null && FIELD_TERRAIN_RULES[id]) return id;
+    }
+    return null;
+  }
+
+  function getTerrainBonus(card) {
+    const terrainId = getActiveTerrainId();
+    const rule = FIELD_TERRAIN_RULES[terrainId];
+    if (!rule || !card || getCardKind(card) !== "MONSTER") return { atk: 0, def: 0 };
+    const type = toFiniteNumber(card.Type ?? card.CardType ?? card.type);
+    if (rule.favorable.includes(type)) return { atk: 500, def: 500 };
+    if (rule.unfavorable?.includes(type)) return { atk: -500, def: -500 };
+    return { atk: 0, def: 0 };
+  }
+
+  function recalculateMonsterStats(unit) {
+    if (!unit?.card || getCardKind(unit.card) !== "MONSTER") return null;
+    const card = unit.card;
+    if (!Number.isFinite(card._rhBaseAttack)) card._rhBaseAttack = getCardAtk(card);
+    if (!Number.isFinite(card._rhBaseDefense)) card._rhBaseDefense = getCardDef(card);
+    const equipAtk = toFiniteNumber(card._rhEquipBonusAtk) ?? 0;
+    const equipDef = toFiniteNumber(card._rhEquipBonusDef) ?? 0;
+    const terrain = getTerrainBonus(card);
+    card.Attack = card.Atk = card.atk = card._rhBaseAttack + equipAtk + terrain.atk;
+    card.Defense = card.Def = card.def = card._rhBaseDefense + equipDef + terrain.def;
+    unit.terrainBonus = terrain;
+    return { atk: card.Attack, def: card.Defense, terrain };
+  }
+
+  function recalculateAllMonsterStats() {
+    for (const unit of Object.values(state.field || {})) {
+      if (unit?.card && getCardKind(unit.card) === "MONSTER") recalculateMonsterStats(unit);
+    }
+  }
 
   function setCardEffects(effectData = {}) {
     cardEffects = effectData && typeof effectData === "object" ? effectData : {};
@@ -1097,7 +1258,7 @@
           getCardAtk(picked) < strongestPlayerAtk &&
           getCardDef(picked) >= getCardAtk(picked);
         state.field[freeEnemyZone] = {
-          card: picked,
+          card: { ...picked },
           position: shouldDefend ? "DEF" : "ATK",
           faceDown: false,
           attackedThisTurn: false,
@@ -1105,6 +1266,8 @@
         };
         if (state.enemyDeck > 0) state.enemyDeck -= 1;
         notes.push(`${profiles.opponent.name} invocou ${picked.Name} em ${shouldDefend ? "DEF" : "ATK"}`);
+        recalculateMonsterStats(state.field[freeEnemyZone]);
+        if (resolvePlayerTrapOnEnemySummon(freeEnemyZone)) notes.push("Uma armadilha destruiu o monstro recém-invocado.");
       }
     }
 
@@ -1113,6 +1276,10 @@
         if (state.duelEnded) break;
         const eUnit = state.field[eZone];
         if (!eUnit || eUnit.position !== "ATK" || eUnit.attackedThisTurn) continue;
+        if (resolvePlayerTrapOnEnemyAttack(eZone)) {
+          notes.push("Uma armadilha destruiu o monstro atacante.");
+          continue;
+        }
 
         const atkVal = getCardAtk(eUnit.card);
         const playerZones = getPlayerMonsters();
@@ -1282,12 +1449,13 @@
 
     if (starterEnemy) {
       state.field["enemy-m-3"] = {
-        card: starterEnemy,
+        card: { ...starterEnemy },
         position: "ATK",
         faceDown: false,
         attackedThisTurn: false,
         summonedTurn: 1
       };
+      recalculateMonsterStats(state.field["enemy-m-3"]);
     }
 
     setEvent("init", "Turno 1 (Jogador): jogue 1 carta da mão para poder passar o turno.");

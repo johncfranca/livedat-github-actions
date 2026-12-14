@@ -1160,13 +1160,15 @@
     };
 
     const ATTRIBUTE_NAMES = {
-      1: "LUZ",
-      2: "TREVAS",
-      3: "TERRA",
-      4: "ÁGUA",
-      5: "FOGO",
-      6: "VENTO",
-      7: "DIVINO"
+      0: "LUZ",
+      1: "TREVAS",
+      2: "TERRA",
+      3: "ÁGUA",
+      4: "FOGO",
+      5: "VENTO",
+      6: "MAGIA/EQUIPAMENTO/RITUAL",
+      7: "ARMADILHA",
+      8: "DIVINO"
     };
 
     const DROP_COUNT_PER_WIN = 1;
@@ -1679,8 +1681,9 @@
       img.alt = `Carta ${id}`;
 
       const paths = [];
+      const imageId = ({ 998: 723, 999: 724, 1000: 725 })[Number(id)] || Number(id);
       for (const dir of IMG_DIRS) {
-        for (const ext of IMG_EXTS) paths.push(`${dir}/${id}.${ext}`);
+        for (const ext of IMG_EXTS) paths.push(`${dir}/${imageId}.${ext}`);
       }
 
       let idx = 0;
@@ -2326,8 +2329,9 @@
 
       const paths = [];
       if (id) {
+        const imageId = ({ 998: 723, 999: 724, 1000: 725 })[Number(id)] || Number(id);
         for (const dir of IMG_DIRS) {
-          for (const ext of IMG_EXTS) paths.push(`${dir}/${id}.${ext}`);
+          for (const ext of IMG_EXTS) paths.push(`${dir}/${imageId}.${ext}`);
         }
       }
       if (cardCode) {
@@ -2640,6 +2644,8 @@
       const pop = document.createElement("div");
       pop.className = "card-action-popover";
       const kind = readKind(card);
+      const cardId = Number(getCardId(card));
+      const isFieldTerrain = kind === "MAGIC" && [330, 331, 332, 333, 334, 335].includes(cardId);
 
       const addBtn = (label, title, active, fn, extraClass = "") => {
         const b = document.createElement("button");
@@ -2647,6 +2653,7 @@
         b.className = `act-icon-btn ${extraClass}`.trim() + (active ? " active" : "");
         b.textContent = label;
         b.title = title;
+        b.setAttribute("aria-label", title);
         b.addEventListener("click", (e) => {
           e.stopPropagation();
           fn();
@@ -2661,16 +2668,26 @@
         addBtn("🛡", "Invocar em DEF", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "DEF", () => {
           selectNormalSummonMode(idx, "DEF"); tocarSfx("click"); renderAll();
         });
+        addBtn("⬇", "Setar em DEF (virado para baixo)", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "SET", () => {
+          selectNormalSummonMode(idx, "SET"); tocarSfx("click"); renderAll();
+        });
       } else if (kind === "EQUIP") {
-        addBtn("⚔", "Equipar em um monstro", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "EQUIP", () => {
+        addBtn("⚙", "Equipar em um monstro", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "EQUIP", () => {
           selectNormalSummonMode(idx, "EQUIP"); tocarSfx("click"); renderAll();
+        });
+      } else if (isFieldTerrain) {
+        addBtn("⬇", "Setar carta de campo", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "SET", () => {
+          selectNormalSummonMode(idx, "SET"); tocarSfx("click"); renderAll();
+        });
+        addBtn("🌄", "Ativar campo", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "ACTIVATE", () => {
+          selectNormalSummonMode(idx, "ACTIVATE"); tocarSfx("click"); renderAll();
         });
       } else {
         addBtn("⬇", "Setar", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "SET", () => {
           selectNormalSummonMode(idx, "SET"); tocarSfx("click"); renderAll();
         });
         if (kind === "MAGIC") {
-          addBtn("⚡", "Ativar", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "ACTIVATE", () => {
+          addBtn("⚡", "Ativar magia", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "ACTIVATE", () => {
             selectNormalSummonMode(idx, "ACTIVATE"); tocarSfx("click"); renderAll();
           });
         }
@@ -2680,13 +2697,8 @@
       addBtn("F", inFusion ? "Remover da fusão" : "Selecionar para fusão", inFusion, () => {
         toggleFusionOnClick(idx); tocarSfx("click"); renderAll();
       });
-      addBtn("🗑", "Descartar para o GY", false, () => {
-        const fList = getFusionIndices();
-        if (fList.length > 0) {
-          animateHandDiscards(fList);
-        } else {
-          discardSingleHandCard(idx);
-        }
+      addBtn("⬇", "Setar carta", state.pendingPlacement?.handIdx === idx && state.pendingPlacement?.mode === "SET", () => {
+        selectNormalSummonMode(idx, "SET"); tocarSfx("click"); renderAll();
       });
       addBtn("i", "Informações", false, () => {
         tocarSfx("click"); openCardInfo(card);
@@ -2872,12 +2884,17 @@
           const fb = document.createElement("div");
           fb.className = "card-fallback-layer";
           fb.innerHTML = `<div class="placed-name">${getCardName(fieldCard)}</div>`;
-          const stats = document.createElement("div");
-          stats.className = "placed-stats";
-          stats.innerHTML = `
-            <div class="stat-line"><span>ATK</span><strong>${readAtk(fieldCard)}</strong></div>
-            <div class="stat-line"><span>DEF</span><strong>${readDef(fieldCard)}</strong></div>`;
-          pc.append(fb, stats);
+          pc.appendChild(fb);
+          // ATK/DEF pertencem somente a monstros. Magias, armadilhas,
+          // equipamentos e rituais não devem receber painel de atributos.
+          if (readKind(fieldCard) === "MONSTER") {
+            const stats = document.createElement("div");
+            stats.className = "placed-stats";
+            stats.innerHTML = `
+              <div class="stat-line"><span>ATK</span><strong>${readAtk(fieldCard)}</strong></div>
+              <div class="stat-line"><span>DEF</span><strong>${readDef(fieldCard)}</strong></div>`;
+            pc.appendChild(stats);
+          }
           attachCardArtwork(pc, fieldCard, fb);
         }
 
@@ -2913,6 +2930,25 @@
 
     el.slots.forEach((slot) => {
       const z = slot.dataset.zone;
+
+      // Equipamento selecionado: captura o clique no monstro antes dos
+      // controles internos (ATK/DEF) para que ele seja tratado como alvo.
+      slot.addEventListener("click", (event) => {
+        if (state.duelEnded || ui.animatingFm) return;
+        const pending = state.pendingPlacement;
+        if (!pending || pending.mode !== "EQUIP" || !z.startsWith("player-m-")) return;
+        const selectedCard = state.hand[pending.handIdx];
+        const targetUnit = state.field[z];
+        if (!selectedCard || readKind(selectedCard) !== "EQUIP" ||
+            !targetUnit?.card || readKind(targetUnit.card) !== "MONSTER") return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const placed = engine.placeCard(pending.handIdx, z, "EQUIP");
+        if (placed && !ui.animatingFm) renderAll();
+        else if (!placed) renderAll();
+      }, true);
+
       slot.addEventListener("click", () => {
         if (state.duelEnded || ui.animatingFm) return;
         const existing = state.field[z];
