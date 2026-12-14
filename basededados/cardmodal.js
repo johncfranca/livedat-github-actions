@@ -22,26 +22,28 @@
   const STORAGE_SESSION_KEY = "ygo_rh_active_session";
 
   const GUARDIAN_STAR_MAP = {
-    1: { name: "Lua", icon: "☽" },
-    2: { name: "Sol", icon: "☀" },
-    3: { name: "Mercúrio", icon: "☿" },
-    4: { name: "Vênus", icon: "♀" },
-    5: { name: "Marte", icon: "♂" },
-    6: { name: "Júpiter", icon: "♃" },
-    7: { name: "Saturno", icon: "♄" },
-    8: { name: "Urano", icon: "♅" },
-    9: { name: "Netuno", icon: "♆" },
-    10: { name: "Plutão", icon: "♇" }
+    1: { name: "Marte", icon: "♂" },
+    2: { name: "Júpiter", icon: "♃" },
+    3: { name: "Saturno", icon: "♄" },
+    4: { name: "Urano", icon: "♅" },
+    5: { name: "Plutão", icon: "♇" },
+    6: { name: "Netuno", icon: "♆" },
+    7: { name: "Mercúrio", icon: "☿" },
+    8: { name: "Sol", icon: "☀" },
+    9: { name: "Lua", icon: "☽" },
+    10: { name: "Vênus", icon: "♀" }
   };
 
   const ATTRIBUTE_MAP = {
-    1: "LUZ",
-    2: "TREVAS",
-    3: "TERRA",
-    4: "ÁGUA",
-    5: "FOGO",
-    6: "VENTO",
-    7: "DIVINO"
+    0: "LUZ",
+    1: "TREVAS",
+    2: "TERRA",
+    3: "ÁGUA",
+    4: "FOGO",
+    5: "VENTO",
+    6: "MAGIA/EQUIPAMENTO/RITUAL",
+    7: "ARMADILHA",
+    8: "DIVINO"
   };
 
   let cardsCache = null;
@@ -411,10 +413,11 @@
 
     const candidates = [];
     if (id) {
+      const imageId = ({ 998: 723, 999: 724, 1000: 725 })[Number(id)] || Number(id);
       for (const dir of IMG_DIRS) {
-        candidates.push(`${dir}/${id}.png`);
-        candidates.push(`${dir}/${id}.jpg`);
-        candidates.push(`${dir}/${id}.webp`);
+        candidates.push(`${dir}/${imageId}.png`);
+        candidates.push(`${dir}/${imageId}.jpg`);
+        candidates.push(`${dir}/${imageId}.webp`);
       }
     }
     if (cardCode) {
@@ -459,7 +462,7 @@
 
     const attrNum = parseNum(card.Attribute ?? card.attribute);
     const attrLabel = (card.AttributeName || ATTRIBUTE_MAP[attrNum] || (isMonster ? "TREVAS" : "")).toUpperCase();
-    const subtypeLabel = (card.Race || card.MonsterType || card.SubType || (isMonster ? "GUERREIRO" : isSpell ? "MAGIA" : "ARMADILHA")).toUpperCase();
+    const subtypeLabel = (typeNum === 24 ? "BESTA DIVINA" : (card.Race || card.MonsterType || card.SubType || (isMonster ? "GUERREIRO" : isSpell ? "MAGIA" : "ARMADILHA"))).toUpperCase();
     const rarityLabel = (card.Rarity || card.rarity || "SECRETA").toUpperCase();
 
     const tagsEl = document.getElementById("ygoCimTags");

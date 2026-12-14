@@ -508,7 +508,7 @@
                     <!-- Ordenação -->
                     <div class="lg:col-span-2">
                         <select id="sort-by" class="input-relic w-full rounded-xl px-3 py-2 text-xs text-slate-200">
-                            <option value="id-asc">ID (001 → 722)</option>
+                            <option value="id-asc">ID (crescente)</option>
                             <option value="atk-desc">Maior ATK</option>
                             <option value="def-desc">Maior DEF</option>
                             <option value="stars-asc">Menor Custo Stars</option>
@@ -630,12 +630,13 @@
             8: 'Fairy', 9: 'Insect', 10: 'Dinosaur', 11: 'Reptile',
             12: 'Fish', 13: 'Sea Serpent', 14: 'Machine', 15: 'Thunder',
             16: 'Aqua', 17: 'Pyro', 18: 'Rock', 19: 'Plant',
-            20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip'
+            20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip', 24: 'Besta Divina'
         };
 
         const CARD_ATTRIBUTES = {
             0: 'LUZ', 1: 'TREVAS', 2: 'TERRA', 3: 'ÁGUA',
-            4: 'FOGO', 5: 'VENTO', 6: 'DIVINO', 7: 'MAGIA/ARMADILHA'
+            4: 'FOGO', 5: 'VENTO', 6: 'MAGIA/EQUIPAMENTO/RITUAL',
+            7: 'ARMADILHA', 8: 'DIVINO'
         };
 
         const GUARDIAN_STARS = {
@@ -661,7 +662,9 @@
 
         function getLibraryCardImageCandidates(cardId) {
             const candidates = [];
-            IMG_DIRS.forEach(dir => IMG_EXTS.forEach(ext => candidates.push(`${dir}/${cardId}.${ext}`)));
+            const imageId = ({ 998: 723, 999: 724, 1000: 725 })[Number(cardId)] || Number(cardId);
+            [Number(cardId), imageId].filter((id, index, list) => list.indexOf(id) === index)
+                .forEach(id => IMG_DIRS.forEach(dir => IMG_EXTS.forEach(ext => candidates.push(`${dir}/${id}.${ext}`))));
             return candidates;
         }
 
@@ -930,7 +933,7 @@
             grid.innerHTML = pageItems.map(card => {
                 const formattedId = `#${String(card.Id).padStart(3, '0')}`;
                 const typeName = CARD_TYPES[card.Type] || 'Desconhecido';
-                const isSpellOrTrap = card.Type >= 20;
+                const isSpellOrTrap = [20, 21, 22, 23].includes(Number(card.Type));
                 const fusionCount = card.Fusions ? card.Fusions.length : 0;
                 const starA = GUARDIAN_STARS[card.GuardianStarA]?.name || '-';
                 const starB = GUARDIAN_STARS[card.GuardianStarB]?.name || '-';
@@ -1041,7 +1044,7 @@
 
             setModalArt(card, enName);
 
-            const isSpellOrTrap = Number(card.Type) >= 20;
+            const isSpellOrTrap = [20, 21, 22, 23].includes(Number(card.Type));
             const isTrap = Number(card.Type) === 21 || /trap/i.test(CARD_TYPES[card.Type] || '');
             const typeTagLabel = isTrap ? 'ARMADILHA' : (isSpellOrTrap ? 'MÁGICA' : 'MONSTRO');
             const attrLabel = String(CARD_ATTRIBUTES[card.Attribute] || '').toUpperCase();
