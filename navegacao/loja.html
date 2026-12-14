@@ -666,12 +666,13 @@
             8: 'Fairy', 9: 'Insect', 10: 'Dinosaur', 11: 'Reptile',
             12: 'Fish', 13: 'Sea Serpent', 14: 'Machine', 15: 'Thunder',
             16: 'Aqua', 17: 'Pyro', 18: 'Rock', 19: 'Plant',
-            20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip'
+            20: 'Magic', 21: 'Trap', 22: 'Ritual', 23: 'Equip', 24: 'Besta Divina'
         };
 
         const CARD_ATTRIBUTES = {
             0: 'LUZ', 1: 'TREVAS', 2: 'TERRA', 3: 'ÁGUA',
-            4: 'FOGO', 5: 'VENTO', 6: 'DIVINO', 7: 'MAGIA/ARMADILHA'
+            4: 'FOGO', 5: 'VENTO', 6: 'MAGIA/EQUIPAMENTO/RITUAL',
+            7: 'ARMADILHA', 8: 'DIVINO'
         };
 
         const GUARDIAN_STARS = {
@@ -942,15 +943,18 @@
         }
 
         function getCardImageUrl(card) {
-            return `../imagens/cartas/${card.Id}.png`;
+            const id = Number(card && card.Id);
+            const imageId = ({ 998: 723, 999: 724, 1000: 725 })[id] || id;
+            return `../imagens/cartas/${imageId}.png`;
         }
 
         function handleCardFallback(imgEl, cardId, cardCode) {
             const step = Number(imgEl.dataset.fallbackStep || '0');
+            const imageId = ({ 998: 723, 999: 724, 1000: 725 })[Number(cardId)] || Number(cardId);
             const paths = [
-                `../imagens/cartas/${cardId}.jpg`,
-                `../imagens/cartas/${cardId}.jpeg`,
-                `../imagens/cartas/${cardId}.webp`,
+                `../imagens/cartas/${imageId}.jpg`,
+                `../imagens/cartas/${imageId}.jpeg`,
+                `../imagens/cartas/${imageId}.webp`,
                 cardCode && Number(cardCode) > 0
                     ? `https://images.ygoprodeck.com/images/cards_cropped/${cardCode}.jpg`
                     : null
@@ -1032,7 +1036,7 @@
 
             setModalArt(card, enName);
 
-            const isSpellOrTrap = Number(card.Type) >= 20;
+            const isSpellOrTrap = [20, 21, 22, 23].includes(Number(card.Type));
             const isTrap = Number(card.Type) === 21 || /trap/i.test(CARD_TYPES[card.Type] || '');
             const typeTagLabel = isTrap ? 'ARMADILHA' : (isSpellOrTrap ? 'MÁGICA' : 'MONSTRO');
             const attrLabel = String(CARD_ATTRIBUTES[card.Attribute] || '').toUpperCase();
